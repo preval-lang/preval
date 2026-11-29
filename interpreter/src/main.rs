@@ -82,8 +82,6 @@ fn add_dir(path: PathBuf, module: &mut Module, path_strings: Vec<String>) {
 }
 
 fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
-	println!("TODO: Solve unification types");
-
 	let mut ins = Instantiator::new();
 
 	for path in project_path {
@@ -115,10 +113,10 @@ fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
 		)
 		.unwrap();
 
-	let mut types = ins.types;
+	let mut types = ins.into_types();
 
 	let eval = if let Type::Concrete(ConcreteType::Function(_, _, Implementation::Normal(imp))) =
-		types[main_type_id].clone()
+		types[main_type_id.index()].clone()
 	{
 		let cio = Some(Value::new(IO, type_id::IO));
 		let mut args = HashMap::from([(0, cio), (1, None)]);

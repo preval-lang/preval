@@ -3,14 +3,17 @@ use std::{borrow::Cow, collections::HashMap};
 use crate::{
 	parser::{expression::InfoExpr, typ::InfoTypeExpr},
 	tokeniser::Literal,
-	typ::{ConcreteType, Implementation, InfoTypeError, Instantiator, Type, TypeError, TypeExpr},
+	typ::{
+		ConcreteType, Implementation, InfoTypeError, Instantiator, Type, TypeError, TypeExpr,
+		TypeId,
+	},
 };
 
 use crate::parser::expression::InfoExprKind;
 
 #[derive(Debug)]
 pub struct Scope<'a> {
-	scopes: Vec<Cow<'a, HashMap<String, usize>>>,
+	scopes: Vec<Cow<'a, HashMap<String, TypeId>>>,
 }
 
 impl<'a> Scope<'a> {
@@ -26,7 +29,7 @@ impl<'a> Scope<'a> {
 		Self { scopes }
 	}
 
-	pub fn get(&self, name: &str) -> Option<usize> {
+	pub fn get(&self, name: &str) -> Option<TypeId> {
 		for scope in self.scopes.iter().rev() {
 			if let Some(typ) = (*scope).get(name) {
 				return Some(typ.clone());
@@ -35,7 +38,7 @@ impl<'a> Scope<'a> {
 		None
 	}
 
-	pub fn insert(&mut self, name: String, typ: usize) {
+	pub fn insert(&mut self, name: String, typ: TypeId) {
 		let mut last = self.scopes.pop().unwrap().into_owned();
 		last.insert(name, typ);
 		self.scopes.push(Cow::Owned(last));
@@ -44,14 +47,14 @@ impl<'a> Scope<'a> {
 
 #[derive(Debug, Clone)]
 pub struct TypedExpr {
-	pub typ: usize,
+	pub typ: TypeId,
 	pub expr: TypedExprKind,
 }
 
 #[derive(Debug, Clone)]
 pub enum TypedExprKind {
 	Index(Box<TypedExpr>, Box<TypedExpr>),
-	Name(usize),
+	Name(TypeId),
 	Literal(Literal),
 	Call(Box<TypedExpr>, Vec<TypedExpr>),
 	Return(Option<Box<TypedExpr>>),
@@ -62,7 +65,7 @@ pub enum TypedExprKind {
 		then: Box<TypedExpr>,
 		els: Option<Box<TypedExpr>>,
 	},
-	InitializeStruct(usize, HashMap<String, TypedExpr>),
+	InitializeStruct(TypeId, HashMap<String, TypedExpr>),
 	Access(Box<TypedExpr>, String),
 	Guard {
 		dependency: Box<TypedExpr>,
@@ -70,7 +73,7 @@ pub enum TypedExprKind {
 	},
 	Is {
 		name: String,
-		typ: usize,
+		typ: TypeId,
 	},
 	Local(String),
 }
@@ -79,8 +82,8 @@ pub fn infer_expr_type<'a>(
 	expr: InfoExpr<'a>,
 	ins: &mut Instantiator<'a>,
 	scope: &mut Scope,
-	return_type: usize,
-	generics: &[usize],
+	return_type: TypeId,
+	generics: &[TypeId],
 ) -> Result<TypedExpr, InfoTypeError<'a>> {
 	match expr.expr {
 		InfoExprKind::Function(args, returns, body) => {
@@ -111,7 +114,7 @@ pub fn infer_expr_type<'a>(
 				generics,
 			)?;
 
-			let typ = ins.add(Type::Concrete(ConcreteType::Function(
+			let typ = ins.type_store.add(Type::Concrete(ConcreteType::Function(
 				arg_types,
 				returns,
 				Implementation::Normal(ir),
@@ -126,7 +129,7 @@ pub fn infer_expr_type<'a>(
 			panic!("TODO: better error for using method as a value")
 		}
 		InfoExprKind::Literal(value) => Ok(TypedExpr {
-			typ: ins.add(Type::Concrete(value.get_type())),
+			typ: ins.type_store.add(Type::Concrete(value.get_type())),
 			expr: TypedExprKind::Literal(value.clone()),
 		}),
 		InfoExprKind::Name(name) => {
@@ -164,7 +167,8 @@ pub fn infer_expr_type<'a>(
 			}
 
 			let typ = if typed_statements.len() == 0 || !returns {
-				ins.add(Type::Concrete(ConcreteType::Tuple(Vec::new())))
+				ins.type_store
+					.add(Type::Concrete(ConcreteType::Tuple(Vec::new())))
 			} else {
 				typed_statements.last().unwrap().typ
 			};
@@ -210,13 +214,10 @@ pub fn infer_expr_type<'a>(
 						error: TypeError::UnknownField(name.clone()),
 					});
 				};
-				if !ins.compatible(assignee_type, slot) {
+				if let Err(error) = ins.coerce(assignee_type, slot) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
-						error: TypeError::IncompatibleTypes {
-							expected: ins.type_of(slot),
-							got: ins.type_of(assignee_type),
-						},
+						error,
 					});
 				}
 			}
@@ -254,7 +255,7 @@ pub fn infer_expr_type<'a>(
 			name,
 			typ: comparison_type,
 		} => Ok(TypedExpr {
-			typ: ins.add(Type::Concrete(ConcreteType::Bool)),
+			typ: ins.type_store.add(Type::Concrete(ConcreteType::Bool)),
 			expr: TypedExprKind::Is {
 				name: name,
 				typ: ins.instantiate(&comparison_type, generics)?,
@@ -308,13 +309,10 @@ pub fn infer_expr_type<'a>(
 			for i in 0..args.len() {
 				let arg_expr =
 					infer_expr_type(args_exprs[i].clone(), ins, scope, return_type, generics)?;
-				if !ins.compatible(arg_expr.typ, args[i]) {
+				if let Err(error) = ins.coerce(arg_expr.typ, args[i]) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
-						error: TypeError::IncompatibleTypes {
-							expected: ins.type_of(args[i]),
-							got: ins.type_of(arg_expr.typ),
-						},
+						error,
 					});
 				}
 				typed_arg_exprs.push(arg_expr);
@@ -327,14 +325,11 @@ pub fn infer_expr_type<'a>(
 		}
 		InfoExprKind::If { cond, then, els } => {
 			let cond_typed = infer_expr_type(*cond, ins, scope, return_type, generics)?;
-			let bool = ins.add(Type::Concrete(ConcreteType::Bool));
-			if !ins.compatible(cond_typed.typ, bool) {
+			let bool = ins.type_store.add(Type::Concrete(ConcreteType::Bool));
+			if let Err(error) = ins.coerce(cond_typed.typ, bool) {
 				return Err(InfoTypeError {
 					span: expr.idx.clone(),
-					error: TypeError::IncompatibleTypes {
-						expected: Type::Concrete(ConcreteType::Bool),
-						got: ins.type_of(cond_typed.typ),
-					},
+					error,
 				});
 			}
 			let mut then_scope = scope.sub();
@@ -348,11 +343,7 @@ pub fn infer_expr_type<'a>(
 				None
 			};
 			let typ = if let Some(els_typed) = &els_typed {
-				if !ins.compatible(then_typed.typ, els_typed.typ) {
-					ins.add(Type::Union(then_typed.typ, els_typed.typ))
-				} else {
-					then_typed.typ
-				}
+				ins.join(then_typed.typ, els_typed.typ)
 			} else {
 				then_typed.typ
 			};
@@ -386,7 +377,9 @@ pub fn infer_expr_type<'a>(
 			scope.insert(name.clone(), value_typed.typ);
 
 			Ok(TypedExpr {
-				typ: ins.add(Type::Concrete(ConcreteType::Tuple(Vec::new()))),
+				typ: ins
+					.type_store
+					.add(Type::Concrete(ConcreteType::Tuple(Vec::new()))),
 				expr: TypedExprKind::Let(name, Box::new(value_typed)),
 			})
 		}
@@ -399,23 +392,21 @@ pub fn infer_expr_type<'a>(
 				)
 			} else {
 				(
-					ins.add(Type::Concrete(ConcreteType::Tuple(Vec::new()))),
+					ins.type_store
+						.add(Type::Concrete(ConcreteType::Tuple(Vec::new()))),
 					TypedExprKind::Return(None),
 				)
 			};
 
-			if !ins.compatible(expr_type, return_type) {
+			if let Err(error) = ins.coerce(expr_type, return_type) {
 				return Err(InfoTypeError {
 					span: expr.idx.clone(),
-					error: TypeError::IncompatibleTypes {
-						expected: ins.type_of(return_type),
-						got: ins.type_of(expr_type),
-					},
+					error,
 				});
 			}
 
 			Ok(TypedExpr {
-				typ: ins.add(Type::EarlyReturn),
+				typ: ins.type_store.add(Type::Never),
 				expr: out,
 			})
 		}

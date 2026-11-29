@@ -17,13 +17,16 @@ use crate::{
 		utility::read_punctuated,
 	},
 	tokeniser::{InfoToken, Keyword, Literal, Token},
-	typ::{GenericImplementation, Instantiator, Template, Trait, TraitMemberExpr, Type, TypeExpr},
+	typ::{
+		GenericImplementation, Instantiator, Template, Trait, TraitMemberExpr, Type, TypeExpr,
+		TypeId,
+	},
 	value::native::NativeFunction,
 };
 use expect_body::expect_body;
 use expect_function_signature::expect_function_signature;
 use expect_name_and_generics::expect_name_and_generics;
-use std::{collections::HashMap, usize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct Module<'a> {
@@ -266,7 +269,7 @@ pub fn declaration_pass<'a>(
 
 fn namespace_templates<'a, 'b>(
 	ins: &'b Instantiator<'a>,
-	subtype: Option<usize>,
+	subtype: Option<TypeId>,
 ) -> &'b HashMap<String, Template<'a>> {
 	match subtype {
 		Some(subtype) => &ins.subtype_members.get(&subtype).unwrap().templates,
@@ -276,7 +279,7 @@ fn namespace_templates<'a, 'b>(
 
 pub fn implementation_pass<'a>(
 	ins: &mut Instantiator<'a>,
-	subtype: Option<usize>,
+	subtype: Option<TypeId>,
 ) -> Result<(), InfoError<'a>> {
 	let names_and_params = namespace_templates(ins, subtype)
 		.iter()
@@ -285,7 +288,7 @@ pub fn implementation_pass<'a>(
 
 	for (name, params) in names_and_params {
 		let generics = (0..params)
-			.map(|i| ins.add(Type::Placeholder(i)))
+			.map(|i| ins.type_store.add(Type::Placeholder(i)))
 			.collect::<Vec<_>>();
 
 		let expr = namespace_templates(ins, subtype)

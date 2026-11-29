@@ -3,10 +3,11 @@ use std::collections::HashMap;
 use crate::{
 	ir::{IRContext, Operation, Statement, to_ir},
 	passes::type_check_expr::TypedExpr,
+	typ::TypeId,
 };
 
 pub fn initialize_struct<'a>(
-	typ: usize,
+	typ: TypeId,
 	fields: HashMap<String, TypedExpr>,
 	block: &mut usize,
 	store: Option<usize>,

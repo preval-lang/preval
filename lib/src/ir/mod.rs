@@ -20,21 +20,21 @@ use std::{collections::HashMap, fmt::Debug};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-	typ::Type,
+	typ::{Type, TypeId},
 	value::{PrevalValue, Value, runtime_type::TypeDeserializer},
 	vm::{RunResult, evaluate},
 };
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct StructDescriptor {
-	pub fields: HashMap<String, usize>,
+	pub fields: HashMap<String, TypeId>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Function {
 	pub ir: Vec<Block>,
 	pub exported: bool,
-	pub generics: Vec<usize>,
+	pub generics: Vec<TypeId>,
 }
 
 impl PrevalValue for Function {
@@ -61,7 +61,7 @@ impl PrevalValue for Function {
 pub struct Partial {
 	pub blocks: Vec<Block>,
 	pub start_block: usize,
-	pub generics: Vec<usize>,
+	pub generics: Vec<TypeId>,
 }
 impl PrevalValue for Partial {
 	fn get_type(&self) -> TypeDeserializer {
@@ -108,11 +108,11 @@ pub enum Operation {
 	},
 	Index(usize, usize),
 	Access(usize, String),
-	InitializeStruct(usize, HashMap<String, usize>),
-	LoadFunction(usize),
+	InitializeStruct(TypeId, HashMap<String, usize>),
+	LoadFunction(TypeId),
 	Is {
 		value: usize,
-		typ: usize,
+		typ: TypeId,
 	},
 }
 

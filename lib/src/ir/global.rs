@@ -1,8 +1,10 @@
-use crate::ir::IRContext;
-use crate::ir::{Operation, Statement};
+use crate::{
+	ir::{IRContext, Operation, Statement},
+	typ::TypeId,
+};
 
 pub fn global<'a>(
-	id: usize,
+	id: TypeId,
 	block: &mut usize,
 	store: Option<usize>,
 	context: &mut IRContext<'_, 'a>,

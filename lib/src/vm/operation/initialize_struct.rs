@@ -1,10 +1,11 @@
+use crate::typ::TypeId;
 use crate::value::Value;
 use crate::value::structure::Struct;
 use crate::vm::Statement;
 use std::collections::HashMap;
 
 pub fn initialize_struct(
-	typ: usize,
+	typ: TypeId,
 	fields: HashMap<String, usize>,
 	store: Option<usize>,
 	out: &mut Vec<Statement>,

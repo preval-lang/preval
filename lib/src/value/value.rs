@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-	typ::Type,
+	typ::{Type, TypeId},
 	value::runtime_type::{TypeDeserializer, deserialize_type},
 	vm::RunResult,
 };
@@ -14,11 +14,11 @@ use crate::{
 pub struct Value {
 	pub deserializer: TypeDeserializer,
 	pub data: Box<dyn ValueData>,
-	pub typ: usize,
+	pub typ: TypeId,
 }
 
 impl Value {
-	pub fn new<T: ValueData>(value: T, typ: usize) -> Value {
+	pub fn new<T: ValueData>(value: T, typ: TypeId) -> Value {
 		Value {
 			deserializer: value.get_deserializer(),
 			data: value.vclone(),
@@ -91,7 +91,7 @@ pub trait PrevalValue: PreSerialize {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
-struct RawValue(TypeDeserializer, String, usize);
+struct RawValue(TypeDeserializer, String, TypeId);
 
 impl<'de> serde::Deserialize<'de> for Value {
 	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

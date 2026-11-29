@@ -2,13 +2,13 @@ use std::collections::HashMap;
 
 use crate::{
 	ir::{Operation, Statement},
-	typ::Type,
+	typ::{Type, TypeId},
 	value::Value,
 };
 
 pub fn is(
 	value: usize,
-	typ: usize,
+	typ: TypeId,
 	_module: &mut Vec<Type>,
 	vars: &mut HashMap<usize, Option<Value>>,
 	out: &mut Vec<Statement>,

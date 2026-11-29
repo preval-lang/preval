@@ -3,7 +3,15 @@ use std::io::print;
 fn main(compile_io: IO, io: IO) {
 	let msg = "hello, world!";
 
-	let x = guard(io) "hello";
+	let x = "hello";
 
-	print(compile_io, x);
+	let b = fn(): String {
+		"hi"
+	};
+
+	print(compile_io, a(b()));
+}
+
+fn a<T>(t: T): T {
+	t
 }

@@ -1,8 +1,11 @@
-use crate::ir::{IRContext, Operation, Statement, local::local};
+use crate::{
+	ir::{IRContext, Operation, Statement, local::local},
+	typ::TypeId,
+};
 
 pub fn is<'a>(
 	name: String,
-	typ: usize,
+	typ: TypeId,
 	block: &mut usize,
 	store: Option<usize>,
 	context: &mut IRContext<'_, 'a>,

@@ -6,7 +6,7 @@ use crate::{
 		local::local,
 	},
 	passes::type_check_expr::{TypedExpr, TypedExprKind},
-	typ::Instantiator,
+	typ::{Instantiator, TypeId},
 };
 
 use crate::ir::{
@@ -15,7 +15,7 @@ use crate::ir::{
 };
 
 pub struct IRContext<'a, 'typ> {
-	pub generics: &'a [usize],
+	pub generics: &'a [TypeId],
 	pub ins: &'a mut Instantiator<'typ>,
 	pub blocks: &'a mut Vec<Block>,
 	pub locals: &'a mut HashMap<String, usize>,

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
 	ir::{Block, Callable, Function, Operation, Partial, Statement, Terminal},
-	typ::{ConcreteType, Implementation, Type},
+	typ::{ConcreteType, Implementation, Type, TypeId},
 	value::{Value, structure::Struct},
 	vm::operation::{access, call, guard_phi, index, initialize_struct, is, load_local, phi},
 };
@@ -24,7 +24,7 @@ pub fn evaluate(
 	mut blocks: Vec<Block>,
 	vars: &mut HashMap<usize, Option<Value>>,
 	start_block: usize,
-	mut generics: Vec<usize>,
+	mut generics: Vec<TypeId>,
 ) -> RunResult {
 	let mut last_block_num = start_block;
 	let mut block_num = start_block;
@@ -52,7 +52,7 @@ pub fn evaluate(
 					store,
 					operation: Operation::LoadFunction(type_id),
 				} => {
-					let typ = module.get(type_id);
+					let typ = module.get(type_id.index());
 					if let Some(typ) = typ {
 						if let Some(store) = store {
 							vars.insert(
