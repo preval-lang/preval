@@ -2,10 +2,10 @@ use crate::ir::IRContext;
 use crate::ir::Operation;
 use crate::ir::Statement;
 use crate::ir::to_ir;
-use crate::passes::type_check_expr::TypedExpr;
+use crate::passes::type_check_expr::{BindingId, TypedExpr};
 
 pub fn variable_declaration<'a>(
-	name: String,
+	binding: BindingId,
 	value_expr: Box<TypedExpr>,
 	block: &mut usize,
 	store: Option<usize>,
@@ -13,7 +13,7 @@ pub fn variable_declaration<'a>(
 ) {
 	let new_var = context.var();
 	to_ir(block, *value_expr, Some(new_var), false, context);
-	context.locals.insert(name, new_var);
+	context.locals.insert(binding, new_var);
 	if let Some(store) = store {
 		context.blocks[*block].statements.push(Statement {
 			store: Some(store),

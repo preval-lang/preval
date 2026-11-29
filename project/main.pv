@@ -6,7 +6,7 @@ fn main(compile_io: IO, io: IO) {
 	let x = "hello";
 
 	let b = fn(): String {
-		"hi"
+		x
 	};
 
 	print(compile_io, a(b()));

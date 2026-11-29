@@ -1,6 +1,11 @@
-use std::{borrow::Cow, collections::HashMap};
+use std::{
+	cell::Cell,
+	collections::{HashMap, HashSet},
+	rc::Rc,
+};
 
 use crate::{
+	ir::{Block, IRContext, Terminal, to_ir},
 	parser::{expression::InfoExpr, typ::InfoTypeExpr},
 	tokeniser::Literal,
 	typ::{
@@ -11,37 +16,77 @@ use crate::{
 
 use crate::parser::expression::InfoExprKind;
 
-#[derive(Debug)]
-pub struct Scope<'a> {
-	scopes: Vec<Cow<'a, HashMap<String, TypeId>>>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BindingId(usize);
+
+#[derive(Debug, Clone, Copy)]
+struct Binding {
+	id: BindingId,
+	typ: TypeId,
 }
 
-impl<'a> Scope<'a> {
+#[derive(Debug, Clone)]
+pub struct Scope {
+	scopes: Vec<HashMap<String, Binding>>,
+	next_binding: Rc<Cell<usize>>,
+}
+
+impl Scope {
 	pub fn new() -> Self {
 		Self {
-			scopes: vec![Cow::Owned(HashMap::new())],
+			scopes: vec![HashMap::new()],
+			next_binding: Rc::new(Cell::new(0)),
 		}
 	}
 
-	pub fn sub(&'a self) -> Scope<'a> {
+	pub fn sub(&self) -> Scope {
 		let mut scopes = self.scopes.clone();
-		scopes.push(Cow::Owned(HashMap::new()));
-		Self { scopes }
+		scopes.push(HashMap::new());
+		Self {
+			scopes,
+			next_binding: Rc::clone(&self.next_binding),
+		}
 	}
 
-	pub fn get(&self, name: &str) -> Option<TypeId> {
+	fn get(&self, name: &str) -> Option<Binding> {
 		for scope in self.scopes.iter().rev() {
-			if let Some(typ) = (*scope).get(name) {
-				return Some(typ.clone());
+			if let Some(binding) = scope.get(name) {
+				return Some(*binding);
 			}
 		}
 		None
 	}
 
-	pub fn insert(&mut self, name: String, typ: TypeId) {
-		let mut last = self.scopes.pop().unwrap().into_owned();
-		last.insert(name, typ);
-		self.scopes.push(Cow::Owned(last));
+	pub fn insert(&mut self, name: String, typ: TypeId) -> BindingId {
+		let id = BindingId(self.next_binding.get());
+		self.next_binding.set(id.0 + 1);
+		self.scopes
+			.last_mut()
+			.expect("scope always has a frame")
+			.insert(name, Binding { id, typ });
+		id
+	}
+
+	fn visible_binding_ids(&self) -> HashSet<BindingId> {
+		let mut names = HashSet::new();
+		let mut bindings = HashSet::new();
+		for scope in self.scopes.iter().rev() {
+			for (name, binding) in scope {
+				if names.insert(name) {
+					bindings.insert(binding.id);
+				}
+			}
+		}
+		bindings
+	}
+
+	fn refine(&mut self, id: BindingId, typ: TypeId) {
+		for scope in self.scopes.iter_mut().rev() {
+			if let Some(binding) = scope.values_mut().find(|binding| binding.id == id) {
+				binding.typ = typ;
+				return;
+			}
+		}
 	}
 }
 
@@ -59,7 +104,7 @@ pub enum TypedExprKind {
 	Call(Box<TypedExpr>, Vec<TypedExpr>),
 	Return(Option<Box<TypedExpr>>),
 	Block(Vec<TypedExpr>, bool),
-	Let(String, Box<TypedExpr>),
+	Let(BindingId, Box<TypedExpr>),
 	If {
 		cond: Box<TypedExpr>,
 		then: Box<TypedExpr>,
@@ -67,15 +112,16 @@ pub enum TypedExprKind {
 	},
 	InitializeStruct(TypeId, HashMap<String, TypedExpr>),
 	Access(Box<TypedExpr>, String),
+	Closure(Vec<BindingId>),
 	Guard {
 		dependency: Box<TypedExpr>,
 		body: Box<TypedExpr>,
 	},
 	Is {
-		name: String,
+		binding: BindingId,
 		typ: TypeId,
 	},
-	Local(String),
+	Local(BindingId),
 }
 
 pub fn infer_expr_type<'a>(
@@ -91,8 +137,9 @@ pub fn infer_expr_type<'a>(
 				.map(|r| ins.instantiate(&r, generics))
 				.unwrap_or_else(|| Ok(ins.unification_var()))?;
 			let mut arg_types = Vec::new();
-			let mut arg_names = Vec::new();
-			let mut scope = Scope::new();
+			let outer_bindings = scope.visible_binding_ids();
+			let mut function_scope = scope.sub();
+			let mut arg_bindings = Vec::new();
 			for arg in args {
 				let typ = arg
 					.1
@@ -100,19 +147,56 @@ pub fn infer_expr_type<'a>(
 					.unwrap_or_else(|| Ok(ins.unification_var()))?;
 				arg_types.push(typ);
 
-				arg_names.push(arg.0.clone());
-
-				scope.insert(arg.0, typ);
+				arg_bindings.push(function_scope.insert(arg.0, typ));
 			}
 
-			let ir = ins.lower_function_body(
-				body.as_ref(),
-				&mut scope,
+			let body_type = infer_expr_type(
+				body.as_ref().clone(),
+				ins,
+				&mut function_scope,
 				returns,
-				&expr.idx,
-				&arg_names,
 				generics,
 			)?;
+			if let Err(error) = ins.coerce(body_type.typ, returns) {
+				return Err(InfoTypeError {
+					span: expr.idx.clone(),
+					error,
+				});
+			}
+
+			let mut referenced_bindings = HashSet::new();
+			collect_referenced_bindings(&body_type, &mut referenced_bindings);
+			let mut captures = referenced_bindings
+				.into_iter()
+				.filter(|binding| outer_bindings.contains(binding))
+				.collect::<Vec<_>>();
+			captures.sort_unstable();
+
+			let mut locals = HashMap::new();
+			for (idx, binding) in captures.iter().enumerate() {
+				locals.insert(*binding, idx);
+			}
+			for (idx, binding) in arg_bindings.iter().enumerate() {
+				locals.insert(*binding, captures.len() + idx);
+			}
+
+			let mut last_var = captures.len() + arg_bindings.len();
+			let last_var2 = last_var;
+			let mut ir = vec![Block {
+				terminal: Terminal::Return(last_var),
+				statements: Vec::new(),
+			}];
+
+			let mut context = IRContext {
+				blocks: &mut ir,
+				generics,
+				ins,
+				locals: &mut locals,
+				next_var: &mut last_var,
+			};
+
+			let mut block = 0;
+			to_ir(&mut block, body_type, Some(last_var2), true, &mut context);
 
 			let typ = ins.type_store.add(Type::Concrete(ConcreteType::Function(
 				arg_types,
@@ -122,7 +206,7 @@ pub fn infer_expr_type<'a>(
 
 			Ok(TypedExpr {
 				typ,
-				expr: TypedExprKind::Name(typ),
+				expr: TypedExprKind::Closure(captures),
 			})
 		}
 		InfoExprKind::MethodAccess(_, _, _) => {
@@ -139,10 +223,10 @@ pub fn infer_expr_type<'a>(
 			} = &name
 			{
 				if params.len() == 0 {
-					if let Some(type_id) = scope.get(name) {
+					if let Some(binding) = scope.get(name) {
 						return Ok(TypedExpr {
-							typ: type_id,
-							expr: TypedExprKind::Local(name.clone()),
+							typ: binding.typ,
+							expr: TypedExprKind::Local(binding.id),
 						});
 					}
 				}
@@ -180,12 +264,14 @@ pub fn infer_expr_type<'a>(
 		}
 		InfoExprKind::InitializeStruct(struct_type_expr, fields) => {
 			let struct_type_id = ins.instantiate(&struct_type_expr, generics)?;
-			let struct_members =
-				ins.expect_struct(struct_type_id)
-					.map_err(|typ| InfoTypeError {
-						span: struct_type_expr.idx.clone(),
-						error: TypeError::NotAStruct(typ),
-					})?;
+			let struct_members = match ins.type_of(struct_type_id) {
+				Type::Concrete(ConcreteType::Struct(fields)) => Ok(fields),
+				other => Err(other),
+			}
+			.map_err(|typ| InfoTypeError {
+				span: struct_type_expr.idx.clone(),
+				error: TypeError::NotAStruct(typ),
+			})?;
 
 			if fields.len() != struct_members.len() {
 				return Err(InfoTypeError {
@@ -230,12 +316,14 @@ pub fn infer_expr_type<'a>(
 		InfoExprKind::Access(struct_expr, field_name) => {
 			let struct_typed = infer_expr_type(*struct_expr, ins, scope, return_type, generics)?;
 
-			let struct_members =
-				ins.expect_struct(struct_typed.typ)
-					.map_err(|typ| InfoTypeError {
-						span: expr.idx.clone(),
-						error: TypeError::NotAStruct(typ),
-					})?;
+			let struct_members = match ins.type_of(struct_typed.typ) {
+				Type::Concrete(ConcreteType::Struct(fields)) => Ok(fields),
+				other => Err(other),
+			}
+			.map_err(|typ| InfoTypeError {
+				span: expr.idx.clone(),
+				error: TypeError::NotAStruct(typ),
+			})?;
 
 			let typ = if let Some(slot) = struct_members.get(&field_name) {
 				*slot
@@ -254,13 +342,21 @@ pub fn infer_expr_type<'a>(
 		InfoExprKind::Is {
 			name,
 			typ: comparison_type,
-		} => Ok(TypedExpr {
-			typ: ins.type_store.add(Type::Concrete(ConcreteType::Bool)),
-			expr: TypedExprKind::Is {
-				name: name,
-				typ: ins.instantiate(&comparison_type, generics)?,
-			},
-		}),
+		} => {
+			let Some(binding) = scope.get(&name) else {
+				return Err(InfoTypeError {
+					span: expr.idx.clone(),
+					error: TypeError::UnknownVariable(name),
+				});
+			};
+			Ok(TypedExpr {
+				typ: ins.type_store.add(Type::Concrete(ConcreteType::Bool)),
+				expr: TypedExprKind::Is {
+					binding: binding.id,
+					typ: ins.instantiate(&comparison_type, generics)?,
+				},
+			})
+		}
 		InfoExprKind::Call(function_expr, mut args_exprs) => {
 			let function_expr =
 				if let InfoExprKind::MethodAccess(obj, method_name, params) = function_expr.expr {
@@ -287,12 +383,14 @@ pub fn infer_expr_type<'a>(
 					infer_expr_type(*function_expr, ins, scope, return_type, generics)?
 				};
 
-			let (args, callee_return_type) =
-				ins.expect_function(function_expr.typ)
-					.map_err(|typ| InfoTypeError {
-						span: expr.idx.clone(),
-						error: TypeError::NotAFunction(typ),
-					})?;
+			let (args, callee_return_type) = match ins.type_of(function_expr.typ) {
+				Type::Concrete(ConcreteType::Function(args, ret, _)) => Ok((args, ret)),
+				other => Err(other),
+			}
+			.map_err(|typ| InfoTypeError {
+				span: expr.idx.clone(),
+				error: TypeError::NotAFunction(typ),
+			})?;
 
 			if args_exprs.len() != args.len() {
 				return Err(InfoTypeError {
@@ -333,8 +431,8 @@ pub fn infer_expr_type<'a>(
 				});
 			}
 			let mut then_scope = scope.sub();
-			if let TypedExprKind::Is { name, typ } = &cond_typed.expr {
-				then_scope.insert(name.clone(), *typ);
+			if let TypedExprKind::Is { binding, typ } = &cond_typed.expr {
+				then_scope.refine(*binding, *typ);
 			}
 			let then_typed = infer_expr_type(*then, ins, &mut then_scope, return_type, generics)?;
 			let els_typed = if let Some(els) = els {
@@ -374,13 +472,13 @@ pub fn infer_expr_type<'a>(
 		InfoExprKind::Let(name, value_expr) => {
 			let value_typed = infer_expr_type(*value_expr, ins, scope, return_type, generics)?;
 
-			scope.insert(name.clone(), value_typed.typ);
+			let binding = scope.insert(name, value_typed.typ);
 
 			Ok(TypedExpr {
 				typ: ins
 					.type_store
 					.add(Type::Concrete(ConcreteType::Tuple(Vec::new()))),
-				expr: TypedExprKind::Let(name, Box::new(value_typed)),
+				expr: TypedExprKind::Let(binding, Box::new(value_typed)),
 			})
 		}
 		InfoExprKind::Return(return_expr) => {
@@ -410,5 +508,54 @@ pub fn infer_expr_type<'a>(
 				expr: out,
 			})
 		}
+	}
+}
+
+fn collect_referenced_bindings(expr: &TypedExpr, bindings: &mut HashSet<BindingId>) {
+	match &expr.expr {
+		TypedExprKind::Local(binding) | TypedExprKind::Is { binding, .. } => {
+			bindings.insert(*binding);
+		}
+		TypedExprKind::Closure(captures) => bindings.extend(captures.iter().copied()),
+		TypedExprKind::Index(left, right) => {
+			collect_referenced_bindings(left, bindings);
+			collect_referenced_bindings(right, bindings);
+		}
+		TypedExprKind::Call(callee, args) => {
+			collect_referenced_bindings(callee, bindings);
+			for arg in args {
+				collect_referenced_bindings(arg, bindings);
+			}
+		}
+
+		TypedExprKind::Return(value) => {
+			if let Some(value) = value {
+				collect_referenced_bindings(value, bindings);
+			}
+		}
+		TypedExprKind::Block(statements, _) => {
+			for statement in statements {
+				collect_referenced_bindings(statement, bindings);
+			}
+		}
+		TypedExprKind::Let(_, value) => collect_referenced_bindings(value, bindings),
+		TypedExprKind::If { cond, then, els } => {
+			collect_referenced_bindings(cond, bindings);
+			collect_referenced_bindings(then, bindings);
+			if let Some(els) = els {
+				collect_referenced_bindings(els, bindings);
+			}
+		}
+		TypedExprKind::InitializeStruct(_, fields) => {
+			for field in fields.values() {
+				collect_referenced_bindings(field, bindings);
+			}
+		}
+		TypedExprKind::Access(value, _) => collect_referenced_bindings(value, bindings),
+		TypedExprKind::Guard { dependency, body } => {
+			collect_referenced_bindings(dependency, bindings);
+			collect_referenced_bindings(body, bindings);
+		}
+		TypedExprKind::Name(_) | TypedExprKind::Literal(_) => {}
 	}
 }

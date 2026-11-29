@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use crate::{
 	ir::{
-		Block, access::access, guard::guard, initialize_struct::initialize_struct, is::is,
-		local::local,
+		Block, access::access, closure::closure, guard::guard,
+		initialize_struct::initialize_struct, is::is, local::local,
 	},
-	passes::type_check_expr::{TypedExpr, TypedExprKind},
+	passes::type_check_expr::{BindingId, TypedExpr, TypedExprKind},
 	typ::{Instantiator, TypeId},
 };
 
@@ -18,7 +18,7 @@ pub struct IRContext<'a, 'typ> {
 	pub generics: &'a [TypeId],
 	pub ins: &'a mut Instantiator<'typ>,
 	pub blocks: &'a mut Vec<Block>,
-	pub locals: &'a mut HashMap<String, usize>,
+	pub locals: &'a mut HashMap<BindingId, usize>,
 	pub next_var: &'a mut usize,
 }
 
@@ -39,8 +39,8 @@ pub fn to_ir<'typ>(
 	match expr.expr {
 		TypedExprKind::Literal(lit) => literal(lit, context.blocks, block, store),
 		TypedExprKind::Access(left, right) => access(left, right, block, store, context),
-		TypedExprKind::Let(name, value_expr) => {
-			variable_declaration(name, value_expr, block, store, context)
+		TypedExprKind::Let(binding, value_expr) => {
+			variable_declaration(binding, value_expr, block, store, context)
 		}
 		TypedExprKind::Block(statements, returns) => {
 			compile_block(statements, returns, block, store, tail, context)
@@ -51,6 +51,7 @@ pub fn to_ir<'typ>(
 		TypedExprKind::Return(value_expr) => returns(value_expr, block, context),
 		TypedExprKind::Call(callee, args) => call(callee, args, block, store, tail, context),
 		TypedExprKind::Name(name) => global(name, block, store, context),
+		TypedExprKind::Closure(captures) => closure(expr.typ, captures, block, store, context),
 		TypedExprKind::If { cond, then, els } => {
 			conditional(cond, then, els, block, store, tail, context)
 		}
@@ -58,7 +59,7 @@ pub fn to_ir<'typ>(
 			guard(dependency, body, block, store, tail, context)
 		}
 		TypedExprKind::Index(left, right) => index(left, right, block, store, context),
-		TypedExprKind::Is { name, typ } => is(name, typ, block, store, context),
-		TypedExprKind::Local(name) => local(name, block, store, context),
+		TypedExprKind::Is { binding, typ } => is(binding, typ, block, store, context),
+		TypedExprKind::Local(binding) => local(binding, block, store, context),
 	}
 }

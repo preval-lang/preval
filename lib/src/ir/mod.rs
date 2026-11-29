@@ -1,6 +1,7 @@
 mod access;
 mod block;
 mod call;
+mod closure;
 mod conditional;
 mod global;
 mod guard;
@@ -22,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	typ::{Type, TypeId},
 	value::{PrevalValue, Value, runtime_type::TypeDeserializer},
-	vm::{RunResult, evaluate},
+	vm::{RunResult, evaluate_with_captures},
 };
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -35,6 +36,8 @@ pub struct Function {
 	pub ir: Vec<Block>,
 	pub exported: bool,
 	pub generics: Vec<TypeId>,
+	#[serde(default)]
+	pub captures: Vec<Value>,
 }
 
 impl PrevalValue for Function {
@@ -44,15 +47,19 @@ impl PrevalValue for Function {
 
 	fn vcall(&mut self, module: &mut Vec<Type>, args: Vec<&Option<Value>>) -> RunResult {
 		let mut args_map = HashMap::new();
-		for (i, arg) in args.iter().enumerate() {
-			args_map.insert(i, (**arg).clone());
+		for (i, capture) in self.captures.iter().enumerate() {
+			args_map.insert(i, Some(capture.clone()));
 		}
-		evaluate(
+		for (i, arg) in args.iter().enumerate() {
+			args_map.insert(self.captures.len() + i, (**arg).clone());
+		}
+		evaluate_with_captures(
 			module,
 			self.ir.clone(),
 			&mut args_map,
 			0,
 			self.generics.clone(),
+			self.captures.clone(),
 		)
 	}
 }
@@ -62,6 +69,8 @@ pub struct Partial {
 	pub blocks: Vec<Block>,
 	pub start_block: usize,
 	pub generics: Vec<TypeId>,
+	#[serde(default)]
+	pub captures: Vec<Value>,
 }
 impl PrevalValue for Partial {
 	fn get_type(&self) -> TypeDeserializer {
@@ -70,15 +79,19 @@ impl PrevalValue for Partial {
 
 	fn vcall(&mut self, module: &mut Vec<Type>, args: Vec<&Option<Value>>) -> RunResult {
 		let mut args_map: HashMap<usize, Option<Value>> = HashMap::new();
-		for (i, arg) in args.iter().enumerate() {
-			args_map.insert(i, (**arg).clone());
+		for (i, capture) in self.captures.iter().enumerate() {
+			args_map.insert(i, Some(capture.clone()));
 		}
-		evaluate(
+		for (i, arg) in args.iter().enumerate() {
+			args_map.insert(self.captures.len() + i, (**arg).clone());
+		}
+		evaluate_with_captures(
 			module,
 			self.blocks.clone(),
 			&mut args_map,
 			self.start_block,
 			self.generics.clone(),
+			self.captures.clone(),
 		)
 	}
 }
@@ -110,6 +123,10 @@ pub enum Operation {
 	Access(usize, String),
 	InitializeStruct(TypeId, HashMap<String, usize>),
 	LoadFunction(TypeId),
+	CreateClosure {
+		function_type: TypeId,
+		captures: Vec<usize>,
+	},
 	Is {
 		value: usize,
 		typ: TypeId,

@@ -74,6 +74,10 @@ pub fn remove_unused(
 					..
 				} => {}
 				Statement {
+					operation: Operation::CreateClosure { captures, .. },
+					..
+				} => used_vars.extend(captures.iter().copied()),
+				Statement {
 					store,
 					operation: Operation::InitializeStruct(_, fields),
 				} => {
@@ -252,6 +256,7 @@ pub fn remove_unused(
 								blocks: remove_unused(blocks, p.start_block, poison_vars.clone()),
 								start_block: p.start_block,
 								generics: p.generics.clone(),
+								captures: p.captures.clone(),
 							}),
 							RunResult::Residualise => RunResult::Residualise,
 						},
@@ -261,6 +266,7 @@ pub fn remove_unused(
 								blocks: remove_unused(blocks, p.start_block, poison_vars.clone()),
 								start_block: p.start_block,
 								generics: p.generics.clone(),
+								captures: p.captures.clone(),
 							}),
 							RunResult::Residualise => RunResult::Residualise,
 						},
@@ -306,10 +312,12 @@ pub fn remove_unused(
 										blocks,
 										start_block,
 										generics,
+										captures,
 									}) => Callable::Partial(Partial {
 										start_block: *start_block,
 										blocks: remove_unused(blocks, *start_block, poisoned_args),
 										generics: generics.clone(),
+										captures: captures.clone(),
 									}),
 								},
 								args: args.clone(),

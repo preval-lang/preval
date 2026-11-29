@@ -20,7 +20,6 @@ pub enum Keyword {
 	Is,
 	Use,
 	Impl,
-	Trait,
 	Type,
 	For,
 }
@@ -43,7 +42,6 @@ impl TryFrom<&str> for Keyword {
 			"is" => Ok(Keyword::Is),
 			"use" => Ok(Keyword::Use),
 			"impl" => Ok(Keyword::Impl),
-			"trait" => Ok(Keyword::Trait),
 			"type" => Ok(Keyword::Type),
 			"for" => Ok(Keyword::For),
 			_ => Err(()),

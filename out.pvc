@@ -7,17 +7,6 @@
     Concrete(Tuple([])),
     Concrete(String),
     Concrete(IO),
-    Concrete(Function([], 3, Normal([
-        (
-            statements: [
-                (
-                    store: Some(0),
-                    operation: LoadLiteral((String, "\"hi\"", 3)),
-                ),
-            ],
-            terminal: Return(0),
-        ),
-    ]))),
     Concrete(Module([
         "std",
     ])),
@@ -32,10 +21,39 @@
         lib_name: "print",
         func_name: "print",
     )))),
+    Placeholder(0),
+    Concrete(Function([
+        8,
+    ], 8, Normal([
+        (
+            statements: [
+                (
+                    store: Some(1),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+            ],
+            terminal: Return(1),
+        ),
+    ]))),
+    Concrete(Function([], 3, Normal([
+        (
+            statements: [
+                (
+                    store: Some(1),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+            ],
+            terminal: Return(1),
+        ),
+    ]))),
     Concrete(String),
     Concrete(Function([
-        9,
-    ], 9, Normal([
+        11,
+    ], 11, Normal([
         (
             statements: [
                 (
@@ -64,7 +82,12 @@
                 ),
                 (
                     store: Some(5),
-                    operation: LoadFunction(5),
+                    operation: CreateClosure(
+                        function_type: 10,
+                        captures: [
+                            4,
+                        ],
+                    ),
                 ),
                 (
                     store: Some(6),
@@ -87,7 +110,7 @@
                 ),
                 (
                     store: Some(10),
-                    operation: LoadFunction(10),
+                    operation: LoadFunction(12),
                 ),
                 (
                     store: Some(7),
@@ -100,7 +123,7 @@
                 ),
                 (
                     store: Some(11),
-                    operation: LoadFunction(8),
+                    operation: LoadFunction(7),
                 ),
                 (
                     store: None,
@@ -118,22 +141,6 @@
                 ),
             ],
             terminal: Return(2),
-        ),
-    ]))),
-    Placeholder(0),
-    Concrete(Function([
-        12,
-    ], 12, Normal([
-        (
-            statements: [
-                (
-                    store: Some(1),
-                    operation: LoadLocal(
-                        src: 0,
-                    ),
-                ),
-            ],
-            terminal: Return(1),
         ),
     ]))),
     Concrete(String),
@@ -168,7 +175,12 @@
                 ),
                 (
                     store: Some(5),
-                    operation: LoadFunction(5),
+                    operation: CreateClosure(
+                        function_type: 10,
+                        captures: [
+                            4,
+                        ],
+                    ),
                 ),
                 (
                     store: Some(6),
@@ -204,7 +216,7 @@
                 ),
                 (
                     store: Some(11),
-                    operation: LoadFunction(8),
+                    operation: LoadFunction(7),
                 ),
                 (
                     store: None,

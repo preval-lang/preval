@@ -6,7 +6,7 @@ mod expect_name_and_generics;
 mod expect_token;
 mod expect_use;
 use crate::{
-	error::{Error, InfoError},
+	error::InfoError,
 	parser::{
 		expression::{InfoParseError, ParseError},
 		module::{
@@ -17,10 +17,7 @@ use crate::{
 		utility::read_punctuated,
 	},
 	tokeniser::{InfoToken, Keyword, Literal, Token},
-	typ::{
-		GenericImplementation, Instantiator, Template, Trait, TraitMemberExpr, Type, TypeExpr,
-		TypeId,
-	},
+	typ::{GenericImplementation, Instantiator, Template, Type, TypeExpr, TypeId},
 	value::native::NativeFunction,
 };
 use expect_body::expect_body;
@@ -171,88 +168,6 @@ pub fn declaration_pass<'a>(
 			Token::Keyword(Keyword::Impl) => {
 				let impl_block = expect_impl_block(tokens, &mut i)?;
 				module.impls.push(impl_block);
-			}
-			Token::Keyword(Keyword::Trait) => {
-				i += 1;
-
-				let name_span = tokens[i].span.clone();
-				let (name, generics) = expect_name_and_generics(tokens, &mut i)?;
-
-				let braces = if let Token::Braces(contents) = &tokens[i].token {
-					contents
-				} else {
-					return Err(InfoError {
-						span: tokens[i].span.clone(),
-						data: Error::ParseError(ParseError::ExpectedTopLevel),
-					});
-				};
-				i += 1;
-
-				let mut members = HashMap::new();
-
-				{
-					let mut i = 0;
-
-					while i < braces.len() {
-						match braces[i].token {
-							Token::Keyword(Keyword::Fn) => {
-								i += 1;
-								let sig = expect_function_signature(braces, &mut i)?;
-								if braces[i].token != Token::Semicolon {
-									return Err(InfoError {
-										span: braces[i].span.clone(),
-										data: Error::ParseError(ParseError::ExpectedSemicolon(
-											braces[i].clone(),
-										)),
-									});
-								}
-								i += 1;
-
-								members.insert(
-									sig.name,
-									TraitMemberExpr::Function {
-										generics: sig.generics,
-										args: sig.arg_types,
-										returns: sig.return_type,
-									},
-								);
-							}
-							Token::Keyword(Keyword::Type) => {
-								i += 1;
-								let name = if let Token::Name(name) = &braces[i].token {
-									i += 1;
-									name
-								} else {
-									return Err(InfoError {
-										span: braces[i].span.clone(),
-										data: Error::ParseError(ParseError::ExpectedName),
-									});
-								};
-								if let Token::Semicolon = braces[i].token {
-									i += 1;
-								} else {
-									panic!("expected semicolon, got {:?}", braces[i]);
-								}
-								members.insert(name.clone(), TraitMemberExpr::AssociatedType);
-							}
-							ref tk => panic!("expected fn or type, got {tk:?}"),
-						}
-					}
-				}
-
-				module.templates.insert(
-					name,
-					Template {
-						parameters: generics.len(),
-						expr: InfoTypeExpr {
-							expr: TypeExpr::Trait(Trait {
-								members,
-								impls: HashMap::new(),
-							}),
-							idx: name_span,
-						},
-					},
-				);
 			}
 			_tk => {
 				return Err(InfoParseError {

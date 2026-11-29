@@ -11,7 +11,7 @@ use preval_lib::{
 	tokeniser::{get_line_and_column, tokenise},
 	typ::{ConcreteType, Implementation, Instantiator, Template, Type, TypeExpr, type_id},
 	value::{Value, primitive::IO},
-	vm::{RunResult, evaluate},
+	vm::{RunResult, evaluate, evaluate_with_captures},
 };
 use ron::ser::PrettyConfig;
 
@@ -135,6 +135,7 @@ fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
 			blocks: remove_unused(&p.blocks, p.start_block, poisoned_vars),
 			start_block: p.start_block,
 			generics: p.generics,
+			captures: p.captures,
 		}),
 	};
 
@@ -186,7 +187,14 @@ fn run_entire_program(
 		RunResult::Concrete(_) => false,
 		RunResult::Partial(p) => {
 			// vars.insert(1, Some(Box::new(IO {})));
-			let e = evaluate(module, p.blocks, vars, p.start_block, p.generics);
+			let e = evaluate_with_captures(
+				module,
+				p.blocks,
+				vars,
+				p.start_block,
+				p.generics,
+				p.captures,
+			);
 			run_entire_program(module, e, vars)
 		}
 		RunResult::Residualise => panic!(),

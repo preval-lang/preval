@@ -8,7 +8,9 @@ use crate::{
 	ir::{Block, Callable, Function, Operation, Partial, Statement, Terminal},
 	typ::{ConcreteType, Implementation, Type, TypeId},
 	value::{Value, structure::Struct},
-	vm::operation::{access, call, guard_phi, index, initialize_struct, is, load_local, phi},
+	vm::operation::{
+		access, call, create_closure, guard_phi, index, initialize_struct, is, load_local, phi,
+	},
 };
 
 #[repr(C)]
@@ -21,10 +23,21 @@ pub enum RunResult {
 
 pub fn evaluate(
 	module: &mut Vec<Type>,
+	blocks: Vec<Block>,
+	vars: &mut HashMap<usize, Option<Value>>,
+	start_block: usize,
+	generics: Vec<TypeId>,
+) -> RunResult {
+	evaluate_with_captures(module, blocks, vars, start_block, generics, Vec::new())
+}
+
+pub fn evaluate_with_captures(
+	module: &mut Vec<Type>,
 	mut blocks: Vec<Block>,
 	vars: &mut HashMap<usize, Option<Value>>,
 	start_block: usize,
 	mut generics: Vec<TypeId>,
+	mut captures: Vec<Value>,
 ) -> RunResult {
 	let mut last_block_num = start_block;
 	let mut block_num = start_block;
@@ -68,6 +81,7 @@ pub fn evaluate(
 													ir: imp.clone(),
 													exported: false,
 													generics: generics.clone(),
+													captures: Vec::new(),
 												},
 												type_id,
 											),
@@ -79,6 +93,22 @@ pub fn evaluate(
 						}
 					}
 				}
+				Statement {
+					store,
+					operation:
+						Operation::CreateClosure {
+							function_type,
+							captures: capture_slots,
+						},
+				} => create_closure(
+					function_type,
+					capture_slots,
+					store,
+					&mut out,
+					module,
+					vars,
+					&generics,
+				),
 				Statement {
 					store,
 					operation: Operation::LoadLiteral(value),
@@ -188,10 +218,12 @@ pub fn evaluate(
 							if let Some(value) = value {
 								if let Some(result) = value.data.as_any().downcast_ref::<Function>()
 								{
+									let captures = result.captures.clone();
 									Some(Partial {
 										blocks: result.ir.clone(),
 										start_block: 0,
 										generics: result.generics.clone(),
+										captures,
 									})
 								} else {
 									match value
@@ -213,6 +245,7 @@ pub fn evaluate(
 													blocks,
 													start_block,
 													generics: vec![],
+													captures: captures.clone(),
 												});
 											} else {
 												return RunResult::Concrete(return_value);
@@ -246,19 +279,33 @@ pub fn evaluate(
 						blocks,
 						start_block,
 						generics: generics.to_vec(),
+						captures: captures.clone(),
 					});
 				};
 
 				let mut new_vars = HashMap::new();
+				for (idx, capture) in new.captures.iter().enumerate() {
+					new_vars.insert(idx, Some(capture.clone()));
+				}
 
 				for (idx, arg) in args.iter().enumerate() {
-					new_vars.insert(idx, vars.get(&arg).expect("Defined variable").clone());
+					new_vars.insert(
+						new.captures.len() + idx,
+						vars.get(&arg).expect("Defined variable").clone(),
+					);
 				}
 
 				*vars = new_vars;
 
 				if residualise {
-					match evaluate(module, new.blocks, vars, new.start_block, new.generics) {
+					match evaluate_with_captures(
+						module,
+						new.blocks,
+						vars,
+						new.start_block,
+						new.generics,
+						new.captures,
+					) {
 						RunResult::Concrete(val) => {
 							out.push(Statement {
 								store: {
@@ -275,6 +322,7 @@ pub fn evaluate(
 								blocks,
 								start_block,
 								generics: generics.to_vec(),
+								captures: captures.clone(),
 							});
 						}
 						RunResult::Partial(p) => {
@@ -292,6 +340,7 @@ pub fn evaluate(
 								blocks,
 								start_block,
 								generics: generics.to_vec(),
+								captures: captures.clone(),
 							});
 						}
 					}
@@ -300,12 +349,14 @@ pub fn evaluate(
 						blocks,
 						start_block,
 						generics: generics.to_vec(),
+						captures: captures.clone(),
 					});
 				} else {
 					blocks = new.blocks;
 					last_block_num = block_num;
 					block_num = new.start_block;
 					generics = new.generics;
+					captures = new.captures;
 				}
 
 				continue;
@@ -330,14 +381,29 @@ pub fn evaluate(
 						statements: out,
 						terminal: Terminal::Branch {
 							cond: cond,
-							then: evaluate(module, blocks.clone(), vars, then, generics.clone()),
-							els: evaluate(module, blocks.clone(), vars, els, generics.clone()),
+							then: evaluate_with_captures(
+								module,
+								blocks.clone(),
+								vars,
+								then,
+								generics.clone(),
+								captures.clone(),
+							),
+							els: evaluate_with_captures(
+								module,
+								blocks.clone(),
+								vars,
+								els,
+								generics.clone(),
+								captures.clone(),
+							),
 						},
 					};
 					return RunResult::Partial(Partial {
 						blocks,
 						start_block,
 						generics,
+						captures: captures.clone(),
 					});
 				}
 				None => panic!("Undefined variable in condition"),
@@ -367,6 +433,7 @@ pub fn evaluate(
 						blocks,
 						start_block,
 						generics: generics.to_vec(),
+						captures: captures.clone(),
 					});
 				}
 				None => panic!("Undefined variable in condition"),
@@ -394,6 +461,7 @@ pub fn evaluate(
 								blocks,
 								start_block,
 								generics: generics.to_vec(),
+								captures: captures.clone(),
 							});
 						}
 						None => panic!("Undefined variable in return"),
@@ -403,6 +471,7 @@ pub fn evaluate(
 					blocks,
 					start_block,
 					generics: generics.to_vec(),
+					captures: captures.clone(),
 				});
 			}
 		}

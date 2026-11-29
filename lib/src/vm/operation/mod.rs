@@ -16,6 +16,9 @@ pub use initialize_struct::*;
 mod access;
 pub use access::*;
 
+mod create_closure;
+pub use create_closure::*;
+
 mod guard_phi;
 pub use guard_phi::*;
 
