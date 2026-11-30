@@ -85,6 +85,7 @@ impl<'a> Instantiator<'a> {
 			ins_builtins: false,
 			subtype_members: HashMap::new(),
 			current_module_path: Vec::new(),
+			current_namespace: None,
 		}
 	}
 
@@ -97,10 +98,13 @@ impl<'a> Instantiator<'a> {
 		expr: &InfoTypeExpr<'a>,
 		generics: &[TypeId],
 		module_path: &[String],
+		namespace: Option<TypeId>,
 	) -> Result<TypeId, InfoTypeError<'a>> {
 		let previous_path = std::mem::replace(&mut self.current_module_path, module_path.to_vec());
+		let previous_namespace = std::mem::replace(&mut self.current_namespace, namespace);
 		let result = self.instantiate(expr, generics);
 		self.current_module_path = previous_path;
+		self.current_namespace = previous_namespace;
 		result
 	}
 
@@ -112,26 +116,41 @@ impl<'a> Instantiator<'a> {
 		generics: &[TypeId],
 		namespace: Option<TypeId>,
 	) -> Result<TypeId, InfoTypeError<'a>> {
-		let (template, declaration_path) = if let Some(namespace) = namespace {
-			match self.subtype_members.get(&namespace) {
-				Some(namespace) => {
-					let declaration_path = namespace.path.clone();
-					let template = namespace.templates.get(n).cloned();
-					(template, declaration_path)
+		let (template, declaration_path, declaration_namespace) =
+			if let Some(namespace_id) = namespace {
+				match self.subtype_members.get(&namespace_id) {
+					Some(module) => {
+						let declaration_path = module.path.clone();
+						let template = module.templates.get(n).cloned();
+						(template, declaration_path, Some(namespace_id))
+					}
+					None => {
+						return Err(InfoTypeError {
+							span: span.clone(),
+							error: TypeError::NotAParent,
+						});
+					}
 				}
-				None => {
-					return Err(InfoTypeError {
-						span: span.clone(),
-						error: TypeError::NotAParent,
-					});
-				}
-			}
-		} else {
-			(
-				self.global_namespace.templates.get(n).cloned(),
-				self.global_namespace.path.clone(),
-			)
-		};
+			} else {
+				let local_template = self.current_namespace.and_then(|namespace_id| {
+					self.subtype_members.get(&namespace_id).and_then(|module| {
+						module.templates.get(n).map(|template| {
+							(
+								Some(template.clone()),
+								module.path.clone(),
+								Some(namespace_id),
+							)
+						})
+					})
+				});
+				local_template.unwrap_or_else(|| {
+					(
+						self.global_namespace.templates.get(n).cloned(),
+						self.global_namespace.path.clone(),
+						None,
+					)
+				})
+			};
 		let template = template.ok_or_else(|| InfoTypeError {
 			span: span.clone(),
 			error: TypeError::UnknownType(n.clone()),
@@ -169,8 +188,19 @@ impl<'a> Instantiator<'a> {
 		}
 
 		let previous_path = std::mem::replace(&mut self.current_module_path, declaration_path);
+		let expression_namespace = if matches!(
+			&template.expr.expr,
+			TypeExpr::Name(..) | TypeExpr::Subtype(..)
+		) {
+			None
+		} else {
+			declaration_namespace
+		};
+		let previous_namespace =
+			std::mem::replace(&mut self.current_namespace, expression_namespace);
 		let tid = self.instantiate(&template.expr, &template_params);
 		self.current_module_path = previous_path;
+		self.current_namespace = previous_namespace;
 		let tid = tid?;
 
 		Ok(tid)

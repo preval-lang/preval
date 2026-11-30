@@ -13,9 +13,9 @@ impl PrevalValue for Struct {
 		TypeDeserializer::Struct
 	}
 
-	fn vindex(&mut self, value: &Value) -> Value {
+	fn vindex(&mut self, value: &Value) -> Option<Value> {
 		if let Some(name) = value.data.as_any().downcast_ref::<String>() {
-			self.fields[name].clone().unwrap()
+			self.fields.get(name).cloned().flatten()
 		} else {
 			todo!("Index structs by number")
 		}

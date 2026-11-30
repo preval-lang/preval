@@ -16,5 +16,6 @@ pub struct Instantiator<'a> {
 	inference: InferenceContext,
 	pub subtype_members: HashMap<TypeId, Module<'a>>,
 	current_module_path: Vec<String>,
+	current_namespace: Option<TypeId>,
 	ins_builtins: bool,
 }

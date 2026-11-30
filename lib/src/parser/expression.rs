@@ -450,21 +450,28 @@ fn try_parse_struct<'a>(
 	{
 		let mut fields = HashMap::new();
 		for name_colon_value in read_punctuated(contents, Token::Comma)? {
-			if let [
-				InfoToken {
-					token: Token::Name(name),
-					span: _name_idx,
-				},
-				InfoToken {
-					token: Token::Colon,
-					span: _colon_idx,
-				},
-				value @ ..,
-			] = &name_colon_value[..]
-			{
-				let value = parse_expression(value, generics)?;
-				fields.insert(name.clone(), value);
-			}
+			let (name, value) = match &name_colon_value[..] {
+				[
+					InfoToken {
+						token: Token::Name(name),
+						span: _name_idx,
+					},
+					InfoToken {
+						token: Token::Colon,
+						span: _colon_idx,
+					},
+					value @ ..,
+				] => (name, value),
+				[
+					InfoToken {
+						token: Token::Name(name),
+						span: _name_idx,
+					},
+				] => (name, &name_colon_value[..]),
+				_ => continue,
+			};
+			let value = parse_expression(value, generics)?;
+			fields.insert(name.clone(), value);
 		}
 
 		let type_expr = parse_type(type_tokens, &generics)?;

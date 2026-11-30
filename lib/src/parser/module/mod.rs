@@ -236,7 +236,7 @@ pub fn implementation_pass<'a>(
 			.unwrap()
 			.expr
 			.clone();
-		let t = ins.instantiate_in_module(&expr, &generics, &module_path)?;
+		let t = ins.instantiate_in_module(&expr, &generics, &module_path, subtype)?;
 		if ins.subtype_members.contains_key(&t) {
 			implementation_pass(ins, Some(t))?;
 		}
@@ -340,6 +340,36 @@ mod tests {
 			"child",
 			parse_module("pub fn secret(): usize { 7 }", vec!["child".into()]),
 		);
+
+		assert!(compile(root).is_ok());
+	}
+
+	#[test]
+	fn struct_initializers_allow_field_shorthand() {
+		let module = parse_module(
+			"struct Test { a: usize } \
+			 fn shorthand(a: usize): Test { Test { a } } \
+			 fn explicit(a: usize): Test { Test { a: a } }",
+			Vec::new(),
+		);
+
+		assert!(compile(module).is_ok());
+	}
+
+	#[test]
+	fn declarations_in_the_current_directory_need_no_use_import() {
+		let mut module = parse_module("struct Value { field: usize }", vec!["child".into()]);
+		let functions = parse_module(
+			"fn get_field(value: Value): usize { value.field }",
+			vec!["child".into()],
+		);
+		module.templates.extend(functions.templates);
+
+		let mut root = Module {
+			templates: HashMap::new(),
+			path: Vec::new(),
+		};
+		add_module(&mut root, "child", module);
 
 		assert!(compile(root).is_ok());
 	}

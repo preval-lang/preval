@@ -35,7 +35,7 @@ impl Value {
 
 pub trait ValueData: Debug {
 	fn vclone(&self) -> Box<dyn ValueData>;
-	fn index(&mut self, _value: &Value) -> Value {
+	fn index(&mut self, _value: &Value) -> Option<Value> {
 		panic!("Type is not indexable")
 	}
 	fn call(&mut self, module: &mut Vec<Type>, args: Vec<&Option<Value>>) -> RunResult;
@@ -75,7 +75,7 @@ impl Clone for Box<dyn ValueData> {
 // }
 
 pub trait PrevalValue: PreSerialize {
-	fn vindex(&mut self, _value: &Value) -> Value {
+	fn vindex(&mut self, _value: &Value) -> Option<Value> {
 		panic!("Not indexable: {}", type_name::<Self>())
 	}
 
@@ -151,7 +151,7 @@ impl<T: PartialEq + Clone + Debug + PrevalValue + 'static> ValueData for T {
 		self
 	}
 
-	fn index(&mut self, value: &Value) -> Value {
+	fn index(&mut self, value: &Value) -> Option<Value> {
 		self.vindex(value)
 	}
 

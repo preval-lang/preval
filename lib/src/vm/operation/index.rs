@@ -26,6 +26,9 @@ pub fn index(
 		None => panic!("Undefined variable in left of index"),
 		Some(Some(left)) => match r {
 			Some(None) => {
+				if let Some(store) = store {
+					vars.insert(store, None);
+				}
 				out.push(Statement {
 					store,
 					operation: Operation::Index(leftn, rightn),
@@ -34,9 +37,16 @@ pub fn index(
 			None => panic!("Undefined variable in left of index"),
 			Some(Some(right)) => {
 				let v = left.data.index(&right);
+				let is_unknown = v.is_none();
 
 				if let Some(store) = store {
-					vars.insert(store, Some(v));
+					vars.insert(store, v);
+				}
+				if is_unknown {
+					out.push(Statement {
+						store,
+						operation: Operation::Index(leftn, rightn),
+					});
 				}
 			}
 		},
