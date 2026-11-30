@@ -1,4 +1,5 @@
 mod access;
+mod array;
 mod block;
 mod call;
 mod closure;
@@ -15,6 +16,12 @@ mod to_ir;
 mod variable_declaration;
 
 pub use to_ir::*;
+
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub enum ArrayElement {
+	Value(usize),
+	Spread(usize),
+}
 
 use std::{collections::HashMap, fmt::Debug};
 
@@ -121,6 +128,7 @@ pub enum Operation {
 	},
 	Index(usize, usize),
 	Access(usize, String),
+	InitializeArray(TypeId, Vec<ArrayElement>),
 	InitializeStruct(TypeId, HashMap<String, usize>),
 	LoadFunction(TypeId),
 	CreateClosure {

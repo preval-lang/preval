@@ -22,6 +22,8 @@ pub fn parse_type<'a>(
 		expr
 	} else if let Some(expr) = try_parse_subtype(tokens, generics)? {
 		expr
+	} else if let Some(expr) = try_parse_array_type(tokens, generics)? {
+		expr
 	} else if let Some(expr) = try_parse_generics(tokens, generics)? {
 		expr
 	} else if let Some(expr) = try_parse_name(tokens, generics)? {
@@ -34,6 +36,28 @@ pub fn parse_type<'a>(
 	};
 
 	Ok(expr)
+}
+
+fn try_parse_array_type<'a>(
+	tokens: &[InfoToken<'a>],
+	generics: &[String],
+) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+	let Some(InfoToken {
+		token: Token::Index(contents),
+		span,
+	}) = tokens.last()
+	else {
+		return Ok(None);
+	};
+	if !contents.is_empty() || tokens.len() == 1 {
+		return Ok(None);
+	}
+
+	let element = parse_type(&tokens[..tokens.len() - 1], generics)?;
+	Ok(Some(InfoTypeExpr {
+		expr: TypeExpr::Array(Box::new(element)),
+		idx: span.clone(),
+	}))
 }
 
 fn try_parse_name<'a>(

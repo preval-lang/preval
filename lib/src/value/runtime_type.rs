@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ir::{Function, Partial};
+use crate::value::array::Array;
 use crate::value::native::NativeFunction;
 use crate::value::primitive::{EmptyTuple, IO};
 use crate::value::structure::Struct;
@@ -10,6 +11,7 @@ use crate::value::{PrevalValue, ValueData};
 pub enum TypeDeserializer {
 	USize,
 	Tuple(Vec<TypeDeserializer>),
+	Array,
 	IO,
 	Bool,
 	String,
@@ -37,6 +39,7 @@ pub fn deserialize_type(typ: &TypeDeserializer, data: String) -> Box<dyn ValueDa
 		}
 		TypeDeserializer::String => Box::new(ron::de::from_str::<String>(&data).unwrap()),
 		TypeDeserializer::Tuple(_) => Box::new(ron::de::from_str::<EmptyTuple>(&data).unwrap()),
+		TypeDeserializer::Array => Box::new(ron::de::from_str::<Array>(&data).unwrap()),
 		TypeDeserializer::IO => Box::new(IO),
 		TypeDeserializer::Bool => Box::new(ron::de::from_str::<bool>(&data).unwrap()),
 		TypeDeserializer::USize => Box::new(ron::de::from_str::<usize>(&data).unwrap()),

@@ -276,6 +276,11 @@ impl<'a> Instantiator<'a> {
 					},
 				}))
 			}
+			TypeExpr::Array(element) => {
+				let element = self.instantiate(element, generics)?;
+				self.type_store
+					.add(Type::Concrete(ConcreteType::Array(element)))
+			}
 			TypeExpr::Bool => self.type_store.add(Type::Concrete(ConcreteType::Bool)),
 			TypeExpr::String => self.type_store.add(Type::Concrete(ConcreteType::String)),
 			TypeExpr::IO => self.type_store.add(Type::Concrete(ConcreteType::IO)),

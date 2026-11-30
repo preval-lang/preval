@@ -25,6 +25,30 @@ impl Value {
 			typ,
 		}
 	}
+
+	pub(crate) fn is_fully_known(&self) -> bool {
+		if let Some(struc) = self
+			.data
+			.as_any()
+			.downcast_ref::<crate::value::structure::Struct>()
+		{
+			struc
+				.fields
+				.values()
+				.all(|field| field.as_ref().is_some_and(Value::is_fully_known))
+		} else if let Some(array) = self
+			.data
+			.as_any()
+			.downcast_ref::<crate::value::array::Array>()
+		{
+			array
+				.elements
+				.iter()
+				.all(|element| element.as_ref().is_some_and(Value::is_fully_known))
+		} else {
+			true
+		}
+	}
 }
 
 // impl Debug for Value {

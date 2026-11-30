@@ -99,6 +99,7 @@ pub struct TypedExpr {
 #[derive(Debug, Clone)]
 pub enum TypedExprKind {
 	Index(Box<TypedExpr>, Box<TypedExpr>),
+	Array(Vec<ArrayElement<TypedExpr>>),
 	Name(TypeId),
 	Literal(Literal),
 	Call(Box<TypedExpr>, Vec<TypedExpr>),
@@ -122,6 +123,12 @@ pub enum TypedExprKind {
 		typ: TypeId,
 	},
 	Local(BindingId),
+}
+
+#[derive(Debug, Clone)]
+pub enum ArrayElement<T> {
+	Value(T),
+	Spread(T),
 }
 
 pub fn infer_expr_type<'a>(
@@ -326,6 +333,53 @@ pub fn infer_expr_type<'a>(
 				expr: TypedExprKind::InitializeStruct(struct_type_id, assignees),
 			})
 		}
+		InfoExprKind::Array(elements) => {
+			let element_type = ins.unification_var();
+			let mut typed_elements = Vec::with_capacity(elements.len());
+			for element in elements {
+				let (typed, spread) = match element {
+					crate::parser::expression::ArrayElement::Value(expr) => (
+						infer_expr_type(expr, ins, scope, return_type, generics)?,
+						false,
+					),
+					crate::parser::expression::ArrayElement::Spread(expr) => (
+						infer_expr_type(expr, ins, scope, return_type, generics)?,
+						true,
+					),
+				};
+				let member_type = if spread {
+					match ins.type_of(typed.typ) {
+						Type::Concrete(ConcreteType::Array(element)) => element,
+						other => {
+							return Err(InfoTypeError {
+								span: expr.idx.clone(),
+								error: TypeError::NotAnArray(other),
+							});
+						}
+					}
+				} else {
+					typed.typ
+				};
+				if let Err(error) = ins.coerce(member_type, element_type) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				typed_elements.push(if spread {
+					ArrayElement::Spread(typed)
+				} else {
+					ArrayElement::Value(typed)
+				});
+			}
+			let typ = ins
+				.type_store
+				.add(Type::Concrete(ConcreteType::Array(element_type)));
+			Ok(TypedExpr {
+				typ,
+				expr: TypedExprKind::Array(typed_elements),
+			})
+		}
 		InfoExprKind::Access(struct_expr, field_name) => {
 			let struct_typed = infer_expr_type(*struct_expr, ins, scope, return_type, generics)?;
 
@@ -489,13 +543,47 @@ pub fn infer_expr_type<'a>(
 				},
 			})
 		}
-		InfoExprKind::Index(_, _) => {
-			panic!("TODO: remove indexing until i add operator overloading")
+		InfoExprKind::Index(left, right) => {
+			let left = infer_expr_type(*left, ins, scope, return_type, generics)?;
+			let right = infer_expr_type(*right, ins, scope, return_type, generics)?;
+			if let Err(error) = ins.coerce(right.typ, crate::typ::type_id::usize) {
+				return Err(InfoTypeError {
+					span: expr.idx.clone(),
+					error,
+				});
+			}
+			let element_type = match ins.type_of(left.typ) {
+				Type::Concrete(ConcreteType::Array(element)) => element,
+				other => {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error: TypeError::NotAnArray(other),
+					});
+				}
+			};
+			Ok(TypedExpr {
+				typ: element_type,
+				expr: TypedExprKind::Index(Box::new(left), Box::new(right)),
+			})
 		}
-		InfoExprKind::Let(name, value_expr) => {
+		InfoExprKind::Let(name, annotation, value_expr) => {
+			let annotation = annotation
+				.map(|annotation| ins.instantiate(&annotation, generics))
+				.transpose()?;
 			let value_typed = infer_expr_type(*value_expr, ins, scope, return_type, generics)?;
+			let typ = if let Some(annotation) = annotation {
+				if let Err(error) = ins.coerce(value_typed.typ, annotation) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				annotation
+			} else {
+				value_typed.typ
+			};
 
-			let binding = scope.insert(name, value_typed.typ);
+			let binding = scope.insert(name, typ);
 
 			Ok(TypedExpr {
 				typ: ins
@@ -543,6 +631,15 @@ fn collect_referenced_bindings(expr: &TypedExpr, bindings: &mut HashSet<BindingI
 		TypedExprKind::Index(left, right) => {
 			collect_referenced_bindings(left, bindings);
 			collect_referenced_bindings(right, bindings);
+		}
+		TypedExprKind::Array(elements) => {
+			for element in elements {
+				match element {
+					ArrayElement::Value(value) | ArrayElement::Spread(value) => {
+						collect_referenced_bindings(value, bindings)
+					}
+				}
+			}
 		}
 		TypedExprKind::Call(callee, args) => {
 			collect_referenced_bindings(callee, bindings);

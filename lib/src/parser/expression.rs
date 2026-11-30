@@ -26,12 +26,13 @@ impl InfixOp {
 #[derive(Debug, Clone)]
 pub enum InfoExprKind<'a> {
 	Index(Box<InfoExpr<'a>>, Box<InfoExpr<'a>>),
+	Array(Vec<ArrayElement<InfoExpr<'a>>>),
 	Name(InfoTypeExpr<'a>),
 	Literal(Literal),
 	Call(Box<InfoExpr<'a>>, Vec<InfoExpr<'a>>),
 	Return(Option<Box<InfoExpr<'a>>>),
 	Block(Vec<InfoExpr<'a>>, bool),
-	Let(String, Box<InfoExpr<'a>>),
+	Let(String, Option<InfoTypeExpr<'a>>, Box<InfoExpr<'a>>),
 	If {
 		cond: Box<InfoExpr<'a>>,
 		then: Box<InfoExpr<'a>>,
@@ -53,6 +54,12 @@ pub enum InfoExprKind<'a> {
 		Option<InfoTypeExpr<'a>>,
 		Box<InfoExpr<'a>>,
 	),
+}
+
+#[derive(Debug, Clone)]
+pub enum ArrayElement<T> {
+	Value(T),
+	Spread(T),
 }
 
 #[derive(Debug, Clone)]
@@ -113,6 +120,10 @@ pub fn parse_expression<'a>(
 	}
 
 	if let Some(expr) = try_parse_infix_op(tokens, generics, InfixOp::Plus)? {
+		return Ok(expr);
+	}
+
+	if let Some(expr) = try_parse_array(tokens, generics)? {
 		return Ok(expr);
 	}
 
@@ -318,24 +329,39 @@ fn try_parse_let<'a>(
 			span: _,
 		}) = tokens.get(1)
 		{
-			if let Some(InfoToken {
-				token: Token::Assignment,
-				span: _,
-			}) = tokens.get(2)
-			{
-				return Ok(Some(InfoExpr {
-					expr: InfoExprKind::Let(
-						name.clone(),
-						Box::new(parse_expression(&tokens[3..], generics)?),
-					),
-					idx: let_idx.clone(),
-				}));
-			} else {
-				return Err(InfoParseError {
-					span: let_idx.clone(),
-					error: ParseError::ExpectedAssign,
-				});
-			}
+			let (annotation, assignment_idx) = match tokens.get(2).map(|token| &token.token) {
+				Some(Token::Assignment) => (None, 2),
+				Some(Token::Colon) => {
+					let Some(assignment_idx) = tokens[3..]
+						.iter()
+						.position(|token| token.token == Token::Assignment)
+						.map(|idx| idx + 3)
+					else {
+						return Err(InfoParseError {
+							span: let_idx.clone(),
+							error: ParseError::ExpectedAssign,
+						});
+					};
+					(
+						Some(parse_type(&tokens[3..assignment_idx], generics)?),
+						assignment_idx,
+					)
+				}
+				_ => {
+					return Err(InfoParseError {
+						span: let_idx.clone(),
+						error: ParseError::ExpectedAssign,
+					});
+				}
+			};
+			return Ok(Some(InfoExpr {
+				expr: InfoExprKind::Let(
+					name.clone(),
+					annotation,
+					Box::new(parse_expression(&tokens[assignment_idx + 1..], generics)?),
+				),
+				idx: let_idx.clone(),
+			}));
 		} else {
 			return Err(InfoParseError {
 				span: let_idx.clone(),
@@ -344,6 +370,53 @@ fn try_parse_let<'a>(
 		}
 	}
 	Ok(None)
+}
+
+fn try_parse_array<'a>(
+	tokens: &[InfoToken<'a>],
+	generics: &[String],
+) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+	let [
+		InfoToken {
+			token: Token::Index(contents),
+			span,
+		},
+	] = tokens
+	else {
+		return Ok(None);
+	};
+
+	let mut elements = Vec::new();
+	for element_tokens in read_punctuated(contents, Token::Comma)? {
+		let element = if matches!(
+			element_tokens.as_slice(),
+			[
+				InfoToken {
+					token: Token::Dot,
+					..
+				},
+				InfoToken {
+					token: Token::Dot,
+					..
+				},
+				InfoToken {
+					token: Token::Dot,
+					..
+				},
+				..
+			]
+		) {
+			ArrayElement::Spread(parse_expression(&element_tokens[3..], generics)?)
+		} else {
+			ArrayElement::Value(parse_expression(&element_tokens, generics)?)
+		};
+		elements.push(element);
+	}
+
+	Ok(Some(InfoExpr {
+		expr: InfoExprKind::Array(elements),
+		idx: span.clone(),
+	}))
 }
 
 fn try_parse_guard<'a>(

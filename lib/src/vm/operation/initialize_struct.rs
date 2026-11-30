@@ -18,7 +18,7 @@ pub fn initialize_struct(
 
 		for (field_name, field_value) in &fields {
 			let value = vars.get(field_value).unwrap_or(&None).clone();
-			if value.is_none() {
+			if !value.as_ref().is_some_and(Value::is_fully_known) {
 				residualise = true;
 			}
 			output_struct.insert(field_name.clone(), value);

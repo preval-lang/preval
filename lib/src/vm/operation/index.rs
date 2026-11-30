@@ -37,7 +37,7 @@ pub fn index(
 			None => panic!("Undefined variable in left of index"),
 			Some(Some(right)) => {
 				let v = left.data.index(&right);
-				let is_unknown = v.is_none();
+				let is_unknown = !v.as_ref().is_some_and(Value::is_fully_known);
 
 				if let Some(store) = store {
 					vars.insert(store, v);

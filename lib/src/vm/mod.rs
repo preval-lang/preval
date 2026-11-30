@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	ir::{Block, Callable, Function, Operation, Partial, Statement, Terminal},
 	typ::{ConcreteType, Implementation, Type, TypeId},
-	value::{Value, structure::Struct},
+	value::Value,
 	vm::operation::{
-		access, call, create_closure, guard_phi, index, initialize_struct, is, load_local, phi,
+		access, call, create_closure, guard_phi, index, initialize_array, initialize_struct, is,
+		load_local, phi,
 	},
 };
 
@@ -137,6 +138,12 @@ pub fn evaluate_with_captures(
 				}
 				Statement {
 					store,
+					operation: Operation::InitializeArray(typ, elements),
+				} => {
+					initialize_array(typ, elements, store, &mut out, vars);
+				}
+				Statement {
+					store,
 					operation: Operation::InitializeStruct(name, fields),
 				} => {
 					initialize_struct(name, fields, store, &mut out, vars);
@@ -156,24 +163,7 @@ pub fn evaluate_with_captures(
 
 		for var_num in new_vars {
 			if let Some(Some(var)) = vars.get(var_num) {
-				if let Some(struc) = var.data.as_any().downcast_ref::<Struct>() {
-					let mut complete = true;
-					for field in &struc.fields {
-						if field.1.is_none() {
-							complete = false;
-							break;
-						}
-					}
-					if complete {
-						out.insert(
-							0,
-							Statement {
-								store: Some(*var_num),
-								operation: Operation::LoadLiteral(var.clone()),
-							},
-						);
-					}
-				} else {
+				if var.is_fully_known() {
 					out.insert(
 						0,
 						Statement {

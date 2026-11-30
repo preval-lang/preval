@@ -27,7 +27,7 @@ pub fn access(
 		Some(Some(left_value)) => {
 			let val = Value::new(right.clone(), type_id::String);
 			let value = left_value.data.index(&val);
-			let is_unknown = value.is_none();
+			let is_unknown = !value.as_ref().is_some_and(Value::is_fully_known);
 
 			if let Some(store) = store {
 				vars.insert(store, value);

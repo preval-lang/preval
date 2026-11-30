@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-	ir::{Block, Callable, Operation, Partial, Statement, Terminal},
-	value::{Value, structure::Struct},
+	ir::{ArrayElement, Block, Callable, Operation, Partial, Statement, Terminal},
+	value::{Value, array::Array, structure::Struct},
 	vm::RunResult,
 };
 
@@ -10,6 +10,7 @@ use crate::{
 pub enum Usage {
 	Value,
 	Fields(HashMap<String, Usage>),
+	Elements(Vec<Option<Usage>>),
 }
 
 pub fn remove_unused(
@@ -19,6 +20,8 @@ pub fn remove_unused(
 ) -> Vec<Block> {
 	let mut used_vars = HashSet::new();
 	let mut used_blocks = HashSet::new();
+	let mut known_indices: HashMap<usize, usize> = HashMap::new();
+	let mut array_lengths: HashMap<usize, usize> = HashMap::new();
 
 	let mut block_queue = Vec::new();
 	block_queue.push(start_block);
@@ -43,6 +46,12 @@ pub fn remove_unused(
 						if let Some(poison) = poison_vars.get(src) {
 							poison_vars.insert(*store, poison.clone());
 						}
+						if let Some(value) = known_indices.get(src) {
+							known_indices.insert(*store, *value);
+						}
+						if let Some(length) = array_lengths.get(src) {
+							array_lengths.insert(*store, *length);
+						}
 						used_vars.insert(*src);
 					}
 				}
@@ -55,6 +64,12 @@ pub fn remove_unused(
 						if let Some(poison) = poison_vars.get(var) {
 							poison_vars.insert(*store, poison.clone());
 						}
+						if let Some(value) = known_indices.get(var) {
+							known_indices.insert(*store, *value);
+						}
+						if let Some(length) = array_lengths.get(var) {
+							array_lengths.insert(*store, *length);
+						}
 						used_vars.insert(*var);
 					}
 				}
@@ -65,6 +80,12 @@ pub fn remove_unused(
 					if let Some(store) = store {
 						if let Some(poison) = poison_vars.get(value) {
 							poison_vars.insert(*store, poison.clone());
+						}
+						if let Some(value) = known_indices.get(value) {
+							known_indices.insert(*store, *value);
+						}
+						if let Some(length) = array_lengths.get(value) {
+							array_lengths.insert(*store, *length);
 						}
 						used_vars.insert(*value);
 					}
@@ -97,6 +118,72 @@ pub fn remove_unused(
 					}
 				}
 				Statement {
+					store,
+					operation: Operation::InitializeArray(_, elements),
+				} => {
+					if let Some(store) = store {
+						let mut poison_elements: Vec<Option<Usage>> = Vec::new();
+						let mut has_poison = false;
+						let mut unknown_shape = false;
+						let mut opaque_poison = false;
+						let mut length = 0;
+						for element in elements {
+							match element {
+								ArrayElement::Value(var) => {
+									if let Some(poison) = poison_vars.get(var) {
+										poison_elements.push(Some(poison.clone()));
+										has_poison = true;
+									} else {
+										poison_elements.push(None);
+										used_vars.insert(*var);
+									}
+									length += 1;
+								}
+								ArrayElement::Spread(var) => {
+									if let Some(Usage::Elements(elements)) = poison_vars.get(var) {
+										length += elements.len();
+										has_poison |= elements.iter().any(Option::is_some);
+										poison_elements.extend(elements.iter().cloned());
+									} else {
+										match poison_vars.get(var) {
+											Some(Usage::Value) => {
+												opaque_poison = true;
+												has_poison = true;
+											}
+											Some(Usage::Fields(_)) => {
+												opaque_poison = true;
+												has_poison = true;
+											}
+											_ => {}
+										}
+										if let Some(source_length) = array_lengths.get(var) {
+											length += source_length;
+											poison_elements.extend(
+												std::iter::repeat(None).take(*source_length),
+											);
+										} else {
+											unknown_shape = true;
+										}
+									}
+									used_vars.insert(*var);
+								}
+							}
+						}
+						if unknown_shape && has_poison {
+							poison_vars.insert(*store, Usage::Value);
+						} else if opaque_poison {
+							poison_vars.insert(*store, Usage::Value);
+						} else if has_poison {
+							poison_vars.insert(*store, Usage::Elements(poison_elements));
+						}
+						if unknown_shape {
+							array_lengths.remove(store);
+						} else {
+							array_lengths.insert(*store, length);
+						}
+					}
+				}
+				Statement {
 					operation: Operation::Call { function, args },
 					..
 				} => {
@@ -111,11 +198,33 @@ pub fn remove_unused(
 					}
 				}
 				Statement {
+					store,
 					operation: Operation::Index(left, right),
-					..
 				} => {
 					used_vars.insert(*left);
 					used_vars.insert(*right);
+					if let Some(store) = store {
+						match poison_vars.get(left) {
+							None => {}
+							Some(Usage::Value) => {
+								panic!("Use of poisoned var as left of index")
+							}
+							Some(Usage::Fields(_)) => {
+								panic!("Use of struct poison as left of index")
+							}
+							Some(Usage::Elements(elements)) => {
+								if let Some(index) = known_indices.get(right) {
+									if let Some(poison) =
+										elements.get(*index).and_then(|element| element.as_ref())
+									{
+										poison_vars.insert(*store, poison.clone());
+									}
+								} else if elements.iter().any(Option::is_some) {
+									poison_vars.insert(*store, Usage::Value);
+								}
+							}
+						}
+					}
 				}
 				Statement {
 					store,
@@ -130,6 +239,9 @@ pub fn remove_unused(
 								if poisoned_fields.contains_key(right) {
 									poison_vars.insert(*store, poisoned_fields[right].clone());
 								}
+							}
+							Some(Usage::Elements(_)) => {
+								panic!("Use of array poison as left of access")
 							}
 						}
 					}
@@ -157,6 +269,17 @@ pub fn remove_unused(
 									}
 								}
 								Some(Usage::Fields(poison_fields))
+							} else if let Some(array) = v.data.as_any().downcast_ref::<Array>() {
+								let mut poison_elements = Vec::with_capacity(array.elements.len());
+								for value in &array.elements {
+									let Some(value) = value else {
+										panic!(
+											"all values in literal residualised array should be known"
+										)
+									};
+									poison_elements.push(get_poison(value));
+								}
+								Some(Usage::Elements(poison_elements))
 							} else {
 								None
 							}
@@ -165,6 +288,12 @@ pub fn remove_unused(
 						if let Some(poison) = poison {
 							poison_vars.insert(*store, poison);
 						}
+						if let Some(value) = v.data.as_any().downcast_ref::<usize>() {
+							known_indices.insert(*store, *value);
+						}
+						if let Some(array) = v.data.as_any().downcast_ref::<Array>() {
+							array_lengths.insert(*store, array.elements.len());
+						}
 					}
 				}
 				Statement {
@@ -172,10 +301,40 @@ pub fn remove_unused(
 					operation: Operation::Phi { block_to_var },
 				} => {
 					if let Some(store) = store {
+						let mut known_index = None;
+						let mut known_length = None;
+						let mut all_indices_known = true;
+						let mut all_lengths_known = true;
 						for (_, var) in block_to_var {
 							used_vars.insert(*var);
 							if let Some(poison) = poison_vars.get(var) {
 								poison_vars.insert(*store, poison.clone());
+							}
+							if let Some(value) = known_indices.get(var) {
+								if known_index.is_some_and(|known| known != *value) {
+									all_indices_known = false;
+								}
+								known_index = Some(*value);
+							} else {
+								all_indices_known = false;
+							}
+							if let Some(length) = array_lengths.get(var) {
+								if known_length.is_some_and(|known| known != *length) {
+									all_lengths_known = false;
+								}
+								known_length = Some(*length);
+							} else {
+								all_lengths_known = false;
+							}
+						}
+						if all_indices_known {
+							if let Some(value) = known_index {
+								known_indices.insert(*store, value);
+							}
+						}
+						if all_lengths_known {
+							if let Some(length) = known_length {
+								array_lengths.insert(*store, length);
 							}
 						}
 					}
@@ -234,7 +393,7 @@ pub fn remove_unused(
 					panic!("Use of poisoned var {var}")
 				}
 			}
-			_ => {}
+			Usage::Fields(_) | Usage::Elements(_) => {}
 		}
 	}
 
@@ -335,4 +494,71 @@ pub fn remove_unused(
 	}
 
 	out
+}
+
+#[cfg(test)]
+mod tests {
+	use super::{Usage, remove_unused};
+	use crate::{
+		ir::{Block, Operation, Statement, Terminal},
+		typ::type_id,
+		value::Value,
+	};
+	use std::collections::HashMap;
+
+	#[test]
+	fn indexing_a_known_unpoisoned_array_element_does_not_inherit_other_elements_poison() {
+		let blocks = vec![Block {
+			statements: vec![
+				Statement {
+					store: Some(1),
+					operation: Operation::LoadLiteral(Value::new(1usize, type_id::usize)),
+				},
+				Statement {
+					store: Some(2),
+					operation: Operation::Index(0, 1),
+				},
+			],
+			terminal: Terminal::Return(2),
+		}];
+		let poison = HashMap::from([(0, Usage::Elements(vec![Some(Usage::Value), None]))]);
+
+		remove_unused(&blocks, 0, poison);
+	}
+
+	#[test]
+	#[should_panic(expected = "Use of poisoned var 2")]
+	fn indexing_a_poisoned_array_element_propagates_its_poison() {
+		let blocks = vec![Block {
+			statements: vec![
+				Statement {
+					store: Some(1),
+					operation: Operation::LoadLiteral(Value::new(0usize, type_id::usize)),
+				},
+				Statement {
+					store: Some(2),
+					operation: Operation::Index(0, 1),
+				},
+			],
+			terminal: Terminal::Return(2),
+		}];
+		let poison = HashMap::from([(0, Usage::Elements(vec![Some(Usage::Value), None]))]);
+
+		remove_unused(&blocks, 0, poison);
+	}
+
+	#[test]
+	#[should_panic(expected = "Use of poisoned var 2")]
+	fn indexing_with_an_unknown_index_conservatively_propagates_array_poison() {
+		let blocks = vec![Block {
+			statements: vec![Statement {
+				store: Some(2),
+				operation: Operation::Index(0, 1),
+			}],
+			terminal: Terminal::Return(2),
+		}];
+		let poison = HashMap::from([(0, Usage::Elements(vec![Some(Usage::Value), None]))]);
+
+		remove_unused(&blocks, 0, poison);
+	}
 }

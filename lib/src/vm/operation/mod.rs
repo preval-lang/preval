@@ -7,6 +7,9 @@ pub use load_local::*;
 mod index;
 pub use index::*;
 
+mod initialize_array;
+pub use initialize_array::*;
+
 mod phi;
 pub use phi::*;
 

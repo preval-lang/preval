@@ -129,6 +129,9 @@ impl InferenceContext {
 				}
 				self.try_unify_pairs(&pairs, types)
 			}
+			(ConcreteType::Array(left), ConcreteType::Array(right)) => {
+				self.unify_inner(left, right, types)
+			}
 			(
 				ConcreteType::Function(left_args, left_ret, left_impl),
 				ConcreteType::Function(right_args, right_ret, right_impl),
@@ -272,6 +275,9 @@ impl InferenceContext {
 			Type::Concrete(ConcreteType::Struct { fields, .. }) => fields
 				.into_values()
 				.any(|field| self.occurs(var, field, types, visited)),
+			Type::Concrete(ConcreteType::Array(element)) => {
+				self.occurs(var, element, types, visited)
+			}
 			Type::Concrete(ConcreteType::Function(args, ret, _)) => {
 				args.into_iter()
 					.any(|arg| self.occurs(var, arg, types, visited))

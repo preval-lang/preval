@@ -65,6 +65,7 @@ pub enum ConcreteType {
 		fields: HashMap<String, TypeId>,
 		visibility: StructVisibility,
 	},
+	Array(TypeId),
 	Function(Vec<TypeId>, TypeId, Implementation),
 	Tuple(Vec<TypeId>),
 	IO,
@@ -91,6 +92,7 @@ pub enum TypeExpr<'a> {
 	),
 	Parameter(usize),
 	Struct(HashMap<String, StructField<'a>>),
+	Array(Box<InfoTypeExpr<'a>>),
 	Tuple(Vec<InfoTypeExpr<'a>>),
 	Integer {
 		size: IntegerSize,

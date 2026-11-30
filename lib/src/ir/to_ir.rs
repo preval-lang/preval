@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
 	ir::{
-		Block, access::access, closure::closure, guard::guard,
+		Block, access::access, array::array, closure::closure, guard::guard,
 		initialize_struct::initialize_struct, is::is, local::local,
 	},
 	passes::type_check_expr::{BindingId, TypedExpr, TypedExprKind},
@@ -47,6 +47,9 @@ pub fn to_ir<'typ>(
 		}
 		TypedExprKind::InitializeStruct(name, fields) => {
 			initialize_struct(name, fields, block, store, context)
+		}
+		TypedExprKind::Array(elements) => {
+			array(expr.typ, elements, block, store, context);
 		}
 		TypedExprKind::Return(value_expr) => returns(value_expr, block, context),
 		TypedExprKind::Call(callee, args) => call(callee, args, block, store, tail, context),

@@ -8,6 +8,7 @@ pub enum TypeError {
 	PrivateMember(String),
 	IncompatibleTypes { expected: Type, got: Type },
 	NotAStruct(Type),
+	NotAnArray(Type),
 	NotAFunction(Type),
 	IncorrectArgumentCount { expected: usize, got: usize },
 	IncorrectFieldCount { expected: usize, got: usize },
