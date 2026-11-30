@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod error;
 mod inference;
@@ -45,12 +45,26 @@ pub enum IntegerSize {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StructVisibility {
+	pub private_fields: HashSet<String>,
+	pub module_path: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ConcreteType {
-	Integer { size: IntegerSize, signed: bool },
-	Float { size: usize },
+	Integer {
+		size: IntegerSize,
+		signed: bool,
+	},
+	Float {
+		size: usize,
+	},
 	Bool,
 	String,
-	Struct(HashMap<String, TypeId>),
+	Struct {
+		fields: HashMap<String, TypeId>,
+		visibility: StructVisibility,
+	},
 	Function(Vec<TypeId>, TypeId, Implementation),
 	Tuple(Vec<TypeId>),
 	IO,
@@ -76,7 +90,7 @@ pub enum TypeExpr<'a> {
 		Vec<Option<InfoTypeExpr<'a>>>,
 	),
 	Parameter(usize),
-	Struct(HashMap<String, InfoTypeExpr<'a>>),
+	Struct(HashMap<String, StructField<'a>>),
 	Tuple(Vec<InfoTypeExpr<'a>>),
 	Integer {
 		size: IntegerSize,
@@ -115,4 +129,11 @@ pub enum GenericImplementation<'a> {
 pub struct Template<'a> {
 	pub parameters: usize,
 	pub expr: InfoTypeExpr<'a>,
+	pub is_public: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct StructField<'a> {
+	pub typ: InfoTypeExpr<'a>,
+	pub is_public: bool,
 }

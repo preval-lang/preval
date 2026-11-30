@@ -9,10 +9,7 @@ use crate::{
 	error::InfoError,
 	parser::{
 		expression::{InfoParseError, ParseError},
-		module::{
-			expect_impl_block::{ImplBlock, expect_impl_block},
-			expect_use::expect_use,
-		},
+		module::expect_use::expect_use,
 		typ::{InfoTypeExpr, parse_type},
 		utility::read_punctuated,
 	},
@@ -28,9 +25,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct Module<'a> {
 	pub templates: HashMap<String, Template<'a>>,
-	pub methods: HashMap<String, HashMap<String, Template<'a>>>,
 	pub path: Vec<String>,
-	pub impls: Vec<ImplBlock<'a>>,
 }
 
 pub fn declaration_pass<'a>(
@@ -40,6 +35,13 @@ pub fn declaration_pass<'a>(
 	let mut i = 0;
 
 	while i < tokens.len() {
+		let is_public = if tokens[i].token == Token::Keyword(Keyword::Pub) {
+			i += 1;
+			true
+		} else {
+			false
+		};
+
 		match tokens[i].token.clone() {
 			Token::Keyword(Keyword::Use) => {
 				let use_d = expect_use(tokens, &mut i)?;
@@ -47,6 +49,7 @@ pub fn declaration_pass<'a>(
 					use_d.name,
 					Template {
 						parameters: 0,
+						is_public,
 						expr: use_d.typ,
 					},
 				);
@@ -70,6 +73,7 @@ pub fn declaration_pass<'a>(
 							idx: signature.name_idx,
 						},
 						parameters: signature.generics.len(),
+						is_public,
 					},
 				);
 			}
@@ -89,6 +93,14 @@ pub fn declaration_pass<'a>(
 				let mut fields = HashMap::new();
 
 				for field_colon_type in read_punctuated(block, Token::Comma)? {
+					let (field_colon_type, is_public) =
+						if field_colon_type.first().map(|token| &token.token)
+							== Some(&Token::Keyword(Keyword::Pub))
+						{
+							(&field_colon_type[1..], true)
+						} else {
+							(field_colon_type.as_slice(), false)
+						};
 					if let [
 						InfoToken {
 							token: Token::Name(name),
@@ -99,9 +111,15 @@ pub fn declaration_pass<'a>(
 							span: _colon_idx,
 						},
 						typ @ ..,
-					] = field_colon_type.as_slice()
+					] = field_colon_type
 					{
-						fields.insert(name.clone(), parse_type(typ, &generics)?);
+						fields.insert(
+							name.clone(),
+							crate::typ::StructField {
+								typ: parse_type(typ, &generics)?,
+								is_public,
+							},
+						);
 					}
 				}
 				i += 1;
@@ -114,6 +132,7 @@ pub fn declaration_pass<'a>(
 							idx: tokens[idx].span.clone(),
 						},
 						parameters: generics.len(),
+						is_public,
 					},
 				);
 			}
@@ -162,12 +181,9 @@ pub fn declaration_pass<'a>(
 							idx: signature.name_idx,
 						},
 						parameters: signature.generics.len(),
+						is_public,
 					},
 				);
-			}
-			Token::Keyword(Keyword::Impl) => {
-				let impl_block = expect_impl_block(tokens, &mut i)?;
-				module.impls.push(impl_block);
 			}
 			_tk => {
 				return Err(InfoParseError {
@@ -196,6 +212,15 @@ pub fn implementation_pass<'a>(
 	ins: &mut Instantiator<'a>,
 	subtype: Option<TypeId>,
 ) -> Result<(), InfoError<'a>> {
+	let module_path = match subtype {
+		Some(subtype) => ins
+			.subtype_members
+			.get(&subtype)
+			.expect("subtype should refer to a registered module")
+			.path
+			.clone(),
+		None => ins.global_namespace.path.clone(),
+	};
 	let names_and_params = namespace_templates(ins, subtype)
 		.iter()
 		.map(|(name, template)| (name.clone(), template.parameters))
@@ -211,11 +236,183 @@ pub fn implementation_pass<'a>(
 			.unwrap()
 			.expr
 			.clone();
-		let t = ins.instantiate(&expr, &generics)?;
+		let t = ins.instantiate_in_module(&expr, &generics, &module_path)?;
 		if ins.subtype_members.contains_key(&t) {
 			implementation_pass(ins, Some(t))?;
 		}
 	}
 
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use std::{borrow::Cow, collections::HashMap};
+
+	use crate::{
+		error::{Error, Span},
+		tokeniser::tokenise,
+		typ::TypeError,
+	};
+
+	use super::{Module, TypeExpr, declaration_pass, implementation_pass};
+	use crate::{
+		parser::typ::InfoTypeExpr,
+		typ::{Instantiator, Template},
+	};
+
+	fn parse_module(source: &str, path: Vec<String>) -> Module<'static> {
+		let tokens = tokenise(source, 0, Cow::Borrowed("visibility-test")).unwrap();
+		let mut module = Module {
+			templates: HashMap::new(),
+			path,
+		};
+		declaration_pass(&tokens, &mut module).unwrap();
+		module
+	}
+
+	fn add_module(parent: &mut Module<'static>, name: &str, child: Module<'static>) {
+		parent.templates.insert(
+			name.to_string(),
+			Template {
+				parameters: 0,
+				is_public: true,
+				expr: InfoTypeExpr {
+					expr: TypeExpr::Module(child),
+					idx: Span {
+						file: Cow::Borrowed("visibility-test"),
+						index: 0,
+					},
+				},
+			},
+		);
+	}
+
+	fn compile(module: Module<'static>) -> Result<(), TypeError> {
+		let mut instantiator = Instantiator::new();
+		instantiator
+			.global_namespace
+			.templates
+			.extend(module.templates);
+		implementation_pass(&mut instantiator, None).map_err(|error| match error.data {
+			Error::TypeError(error) => error,
+			Error::ParseError(_) => unreachable!(),
+		})
+	}
+
+	#[test]
+	fn private_items_are_accessible_from_descendant_directories() {
+		let mut root = Module {
+			templates: HashMap::new(),
+			path: Vec::new(),
+		};
+		let mut parent = parse_module("fn secret(): usize { 7 }", vec!["parent".into()]);
+		let child = parse_module(
+			"fn caller(): usize { parent::secret() }",
+			vec!["parent".into(), "child".into()],
+		);
+		add_module(&mut parent, "child", child);
+		add_module(&mut root, "parent", parent);
+
+		assert!(compile(root).is_ok());
+	}
+
+	#[test]
+	fn private_items_are_not_accessible_from_parent_directories() {
+		let mut root = parse_module("fn caller(): usize { child::secret() }", Vec::new());
+		add_module(
+			&mut root,
+			"child",
+			parse_module("fn secret(): usize { 7 }", vec!["child".into()]),
+		);
+
+		assert!(matches!(
+			compile(root),
+			Err(TypeError::PrivateMember(name)) if name == "secret"
+		));
+	}
+
+	#[test]
+	fn public_functions_are_accessible_outside_their_directory() {
+		let mut root = parse_module("fn caller(): usize { child::secret() }", Vec::new());
+		add_module(
+			&mut root,
+			"child",
+			parse_module("pub fn secret(): usize { 7 }", vec!["child".into()]),
+		);
+
+		assert!(compile(root).is_ok());
+	}
+
+	#[test]
+	fn private_structs_are_not_accessible_outside_their_directory() {
+		let mut root = parse_module(
+			"fn caller(): usize { child::Value { visible: 1 }.visible }",
+			Vec::new(),
+		);
+		add_module(
+			&mut root,
+			"child",
+			parse_module("struct Value { pub visible: usize }", vec!["child".into()]),
+		);
+
+		assert_eq!(compile(root), Err(TypeError::PrivateMember("Value".into())));
+	}
+
+	#[test]
+	fn private_uses_are_not_accessible_outside_their_directory() {
+		let mut root = parse_module("pub struct Value { pub field: usize }", Vec::new());
+		add_module(
+			&mut root,
+			"child",
+			parse_module("use Value;", vec!["child".into()]),
+		);
+		add_module(
+			&mut root,
+			"sibling",
+			parse_module(
+				"fn caller(): usize { child::Value { field: 1 }.field }",
+				vec!["sibling".into()],
+			),
+		);
+
+		assert_eq!(compile(root), Err(TypeError::PrivateMember("Value".into())));
+	}
+
+	#[test]
+	fn public_uses_are_accessible_outside_their_directory() {
+		let mut root = parse_module("pub struct Value { pub field: usize }", Vec::new());
+		add_module(
+			&mut root,
+			"child",
+			parse_module("pub use Value;", vec!["child".into()]),
+		);
+		add_module(
+			&mut root,
+			"sibling",
+			parse_module(
+				"fn caller(): usize { child::Value { field: 1 }.field }",
+				vec!["sibling".into()],
+			),
+		);
+
+		assert!(compile(root).is_ok());
+	}
+
+	#[test]
+	fn private_struct_fields_are_not_accessible_outside_their_directory() {
+		let mut root = parse_module("fn caller(): usize { child::make().hidden }", Vec::new());
+		add_module(
+			&mut root,
+			"child",
+			parse_module(
+				"struct Value { pub visible: usize, hidden: usize } \
+				 pub fn make(): child::Value { child::Value { visible: 1, hidden: 2 } }",
+				vec!["child".into()],
+			),
+		);
+
+		let result = compile(root);
+		assert_eq!(result, Err(TypeError::PrivateMember("hidden".into())));
+	}
 }

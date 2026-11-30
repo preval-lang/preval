@@ -264,14 +264,27 @@ pub fn infer_expr_type<'a>(
 		}
 		InfoExprKind::InitializeStruct(struct_type_expr, fields) => {
 			let struct_type_id = ins.instantiate(&struct_type_expr, generics)?;
-			let struct_members = match ins.type_of(struct_type_id) {
-				Type::Concrete(ConcreteType::Struct(fields)) => Ok(fields),
+			let (struct_members, private_fields, module_path) = match ins.type_of(struct_type_id) {
+				Type::Concrete(ConcreteType::Struct { fields, visibility }) => {
+					Ok((fields, visibility.private_fields, visibility.module_path))
+				}
 				other => Err(other),
 			}
 			.map_err(|typ| InfoTypeError {
 				span: struct_type_expr.idx.clone(),
 				error: TypeError::NotAStruct(typ),
 			})?;
+
+			if !ins.can_access_private(&module_path) {
+				if let Some(private_field) =
+					fields.keys().find(|field| private_fields.contains(*field))
+				{
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error: TypeError::PrivateMember(private_field.clone()),
+					});
+				}
+			}
 
 			if fields.len() != struct_members.len() {
 				return Err(InfoTypeError {
@@ -316,14 +329,24 @@ pub fn infer_expr_type<'a>(
 		InfoExprKind::Access(struct_expr, field_name) => {
 			let struct_typed = infer_expr_type(*struct_expr, ins, scope, return_type, generics)?;
 
-			let struct_members = match ins.type_of(struct_typed.typ) {
-				Type::Concrete(ConcreteType::Struct(fields)) => Ok(fields),
+			let (struct_members, private_fields, module_path) = match ins.type_of(struct_typed.typ)
+			{
+				Type::Concrete(ConcreteType::Struct { fields, visibility }) => {
+					Ok((fields, visibility.private_fields, visibility.module_path))
+				}
 				other => Err(other),
 			}
 			.map_err(|typ| InfoTypeError {
 				span: expr.idx.clone(),
 				error: TypeError::NotAStruct(typ),
 			})?;
+
+			if private_fields.contains(&field_name) && !ins.can_access_private(&module_path) {
+				return Err(InfoTypeError {
+					span: expr.idx.clone(),
+					error: TypeError::PrivateMember(field_name.clone()),
+				});
+			}
 
 			let typ = if let Some(slot) = struct_members.get(&field_name) {
 				*slot

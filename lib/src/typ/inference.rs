@@ -113,7 +113,10 @@ impl InferenceContext {
 			| (ConcreteType::String, ConcreteType::String)
 			| (ConcreteType::IO, ConcreteType::IO) => true,
 			(ConcreteType::Module(left), ConcreteType::Module(right)) => left == right,
-			(ConcreteType::Struct(left), ConcreteType::Struct(right)) => {
+			(
+				ConcreteType::Struct { fields: left, .. },
+				ConcreteType::Struct { fields: right, .. },
+			) => {
 				if left.len() != right.len() {
 					return false;
 				}
@@ -266,7 +269,7 @@ impl InferenceContext {
 			Type::Union(left, right) => {
 				self.occurs(var, left, types, visited) || self.occurs(var, right, types, visited)
 			}
-			Type::Concrete(ConcreteType::Struct(fields)) => fields
+			Type::Concrete(ConcreteType::Struct { fields, .. }) => fields
 				.into_values()
 				.any(|field| self.occurs(var, field, types, visited)),
 			Type::Concrete(ConcreteType::Function(args, ret, _)) => {

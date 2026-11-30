@@ -1,1 +1,1 @@
-dylib "print" fn print(io: IO, text: String);
+pub dylib "print" fn print(io: IO, text: String);

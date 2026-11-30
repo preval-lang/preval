@@ -22,16 +22,15 @@ fn add_dir(path: PathBuf, module: &mut Module, path_strings: Vec<String>) {
 			let mut new_path_strings = path_strings.clone();
 			new_path_strings.push(entry.file_name().into_string().unwrap());
 			let mut child = Module {
-				methods: HashMap::new(),
 				path: new_path_strings.clone(),
 				templates: HashMap::new(),
-				impls: Vec::new(),
 			};
 			add_dir(entry.path(), &mut child, new_path_strings);
 			if let Some(_) = module.templates.insert(
 				entry.file_name().into_string().unwrap(),
 				Template {
 					parameters: 0,
+					is_public: true,
 					expr: InfoTypeExpr {
 						expr: TypeExpr::Module(child),
 						idx: Span {

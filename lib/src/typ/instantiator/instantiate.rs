@@ -57,10 +57,8 @@ type_ids! {
 impl<'a> Instantiator<'a> {
 	pub fn new() -> Self {
 		let mut global_namespace = Module {
-			methods: HashMap::new(),
 			path: Vec::new(),
 			templates: HashMap::new(),
-			impls: Vec::new(),
 		};
 
 		for (name, typ) in TYPE_NAMES.iter().zip(TYPES) {
@@ -68,6 +66,7 @@ impl<'a> Instantiator<'a> {
 				name.to_string(),
 				Template {
 					parameters: 0,
+					is_public: true,
 					expr: InfoTypeExpr {
 						expr: typ.clone(),
 						idx: Span {
@@ -85,7 +84,24 @@ impl<'a> Instantiator<'a> {
 			inference: super::super::inference::InferenceContext::default(),
 			ins_builtins: false,
 			subtype_members: HashMap::new(),
+			current_module_path: Vec::new(),
 		}
+	}
+
+	pub fn can_access_private(&self, declaration_path: &[String]) -> bool {
+		self.current_module_path.starts_with(declaration_path)
+	}
+
+	pub fn instantiate_in_module(
+		&mut self,
+		expr: &InfoTypeExpr<'a>,
+		generics: &[TypeId],
+		module_path: &[String],
+	) -> Result<TypeId, InfoTypeError<'a>> {
+		let previous_path = std::mem::replace(&mut self.current_module_path, module_path.to_vec());
+		let result = self.instantiate(expr, generics);
+		self.current_module_path = previous_path;
+		result
 	}
 
 	pub fn instantiate_name(
@@ -96,9 +112,13 @@ impl<'a> Instantiator<'a> {
 		generics: &[TypeId],
 		namespace: Option<TypeId>,
 	) -> Result<TypeId, InfoTypeError<'a>> {
-		let namespace = if let Some(namespace) = namespace {
+		let (template, declaration_path) = if let Some(namespace) = namespace {
 			match self.subtype_members.get(&namespace) {
-				Some(namespace) => namespace,
+				Some(namespace) => {
+					let declaration_path = namespace.path.clone();
+					let template = namespace.templates.get(n).cloned();
+					(template, declaration_path)
+				}
 				None => {
 					return Err(InfoTypeError {
 						span: span.clone(),
@@ -107,21 +127,22 @@ impl<'a> Instantiator<'a> {
 				}
 			}
 		} else {
-			&self.global_namespace
+			(
+				self.global_namespace.templates.get(n).cloned(),
+				self.global_namespace.path.clone(),
+			)
 		};
+		let template = template.ok_or_else(|| InfoTypeError {
+			span: span.clone(),
+			error: TypeError::UnknownType(n.clone()),
+		})?;
 
-		let methods = namespace.methods.get(n).cloned();
-		let path = namespace.path.clone();
-
-		let template = match namespace.templates.get(n) {
-			Some(temp) => temp.clone(),
-			None => {
-				return Err(InfoTypeError {
-					span: span.clone(),
-					error: TypeError::UnknownType(n.clone()),
-				});
-			}
-		};
+		if !template.is_public && !self.can_access_private(&declaration_path) {
+			return Err(InfoTypeError {
+				span: span.clone(),
+				error: TypeError::PrivateMember(n.clone()),
+			});
+		}
 
 		if params.len() > template.parameters {
 			return Err(InfoTypeError {
@@ -147,25 +168,10 @@ impl<'a> Instantiator<'a> {
 			template_params.push(self.unification_var());
 		}
 
-		let tid = self.instantiate(&template.expr, &template_params)?;
-
-		if let Some(methods) = methods {
-			if !self.subtype_members.contains_key(&tid) {
-				self.subtype_members.insert(
-					tid,
-					Module {
-						templates: HashMap::new(),
-						methods: HashMap::new(),
-						impls: Vec::new(),
-						path,
-					},
-				);
-			}
-			let subtype_members = self.subtype_members.get_mut(&tid).unwrap();
-			for (name, template) in methods {
-				subtype_members.templates.insert(name, template);
-			}
-		}
+		let previous_path = std::mem::replace(&mut self.current_module_path, declaration_path);
+		let tid = self.instantiate(&template.expr, &template_params);
+		self.current_module_path = previous_path;
+		let tid = tid?;
 
 		Ok(tid)
 	}
@@ -224,12 +230,21 @@ impl<'a> Instantiator<'a> {
 			}
 			TypeExpr::Struct(fields) => {
 				let mut ins_fields = HashMap::new();
+				let mut private_fields = std::collections::HashSet::new();
 
 				for field in fields {
-					ins_fields.insert(field.0.clone(), self.instantiate(field.1, generics)?);
+					ins_fields.insert(field.0.clone(), self.instantiate(&field.1.typ, generics)?);
+					if !field.1.is_public {
+						private_fields.insert(field.0.clone());
+					}
 				}
-				self.type_store
-					.add(Type::Concrete(ConcreteType::Struct(ins_fields)))
+				self.type_store.add(Type::Concrete(ConcreteType::Struct {
+					fields: ins_fields,
+					visibility: super::super::StructVisibility {
+						private_fields,
+						module_path: self.current_module_path.clone(),
+					},
+				}))
 			}
 			TypeExpr::Bool => self.type_store.add(Type::Concrete(ConcreteType::Bool)),
 			TypeExpr::String => self.type_store.add(Type::Concrete(ConcreteType::String)),

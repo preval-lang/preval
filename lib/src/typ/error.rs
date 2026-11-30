@@ -5,6 +5,7 @@ pub enum TypeError {
 	UnknownVariable(String),
 	UnknownField(String),
 	UnknownType(String),
+	PrivateMember(String),
 	IncompatibleTypes { expected: Type, got: Type },
 	NotAStruct(Type),
 	NotAFunction(Type),

@@ -1,17 +1,5 @@
 use std::io::print;
 
 fn main(compile_io: IO, io: IO) {
-	let msg = "hello, world!";
-
-	let x = "hello";
-
-	let b = fn(): String {
-		x
-	};
-
-	print(compile_io, a(b()));
-}
-
-fn a<T>(t: T): T {
-	t
+	
 }

@@ -1,7 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::{
-	ConcreteType, Implementation, Instantiator, Type, TypeStore, inference::InferenceContext,
+	ConcreteType, Implementation, Instantiator, StructVisibility, Type, TypeId, TypeStore,
+	inference::InferenceContext,
 };
 use crate::value::native::NativeFunction;
 
@@ -57,17 +58,39 @@ fn structural_unification_reaches_nested_types() {
 	assert_eq!(inference.resolve(tuple_variable, &types), boolean);
 
 	let struct_variable = inference.fresh_var(&mut types);
-	let actual_struct = types.add(Type::Concrete(ConcreteType::Struct(HashMap::from([(
-		"value".to_string(),
-		struct_variable,
-	)]))));
-	let expected_struct = types.add(Type::Concrete(ConcreteType::Struct(HashMap::from([(
-		"value".to_string(),
-		boolean,
-	)]))));
+	let actual_struct = types.add(Type::Concrete(ConcreteType::Struct {
+		fields: HashMap::from([("value".to_string(), struct_variable)]),
+		visibility: StructVisibility {
+			private_fields: Default::default(),
+			module_path: Vec::new(),
+		},
+	}));
+	let expected_struct = types.add(Type::Concrete(ConcreteType::Struct {
+		fields: HashMap::from([("value".to_string(), boolean)]),
+		visibility: StructVisibility {
+			private_fields: Default::default(),
+			module_path: Vec::new(),
+		},
+	}));
 
 	assert!(inference.unify(actual_struct, expected_struct, &types));
 	assert_eq!(inference.resolve(struct_variable, &types), boolean);
+}
+
+#[test]
+fn struct_visibility_survives_serialization() {
+	let typ = Type::Concrete(ConcreteType::Struct {
+		fields: HashMap::from([("secret".to_string(), TypeId::from_index(1))]),
+		visibility: StructVisibility {
+			private_fields: HashSet::from(["secret".to_string()]),
+			module_path: vec!["parent".to_string()],
+		},
+	});
+
+	let serialized = ron::to_string(&typ).unwrap();
+	let deserialized: Type = ron::from_str(&serialized).unwrap();
+
+	assert_eq!(deserialized, typ);
 }
 
 #[test]

@@ -14,6 +14,7 @@ use crate::{
 	typ::{GenericImplementation, Template, TypeExpr},
 };
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct ImplBlock<'a> {
 	pub members: HashMap<String, Template<'a>>,
 	pub generics: Vec<String>,
@@ -21,6 +22,7 @@ pub struct ImplBlock<'a> {
 	pub implemented: Option<InfoTypeExpr<'a>>,
 }
 
+#[allow(dead_code)]
 pub fn expect_impl_block<'a>(
 	tokens: &[InfoToken<'a>],
 	i: &mut usize,
@@ -89,6 +91,7 @@ pub fn expect_impl_block<'a>(
 				if let Some(_) = members.insert(
 					sig.name.clone(),
 					Template {
+						is_public: false,
 						expr: InfoTypeExpr {
 							expr: TypeExpr::Function(
 								sig.arg_types,
@@ -120,6 +123,7 @@ pub fn expect_impl_block<'a>(
 				members.insert(
 					name,
 					Template {
+						is_public: false,
 						parameters: generics.len(),
 						expr: parse_type(&tokens[type_start..type_end], &generics)?,
 					},

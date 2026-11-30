@@ -15,5 +15,6 @@ pub struct Instantiator<'a> {
 	pub type_store: TypeStore,
 	inference: InferenceContext,
 	pub subtype_members: HashMap<TypeId, Module<'a>>,
+	current_module_path: Vec<String>,
 	ins_builtins: bool,
 }
