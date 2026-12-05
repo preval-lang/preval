@@ -6,14 +6,14 @@ use crate::value::Value;
 use crate::value::primitive::EmptyTuple;
 use std::collections::HashMap;
 
-pub fn conditional<'a>(
+pub fn conditional(
 	cond: Box<TypedExpr>,
 	then: Box<TypedExpr>,
 	els: Option<Box<TypedExpr>>,
 	block: &mut usize,
 	store: Option<usize>,
 	tail: bool,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	let cond_var = context.var();
 	to_ir(block, *cond, Some(cond_var), false, context);

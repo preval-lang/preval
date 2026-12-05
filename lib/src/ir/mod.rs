@@ -13,9 +13,11 @@ mod literal;
 mod local;
 mod returns;
 mod to_ir;
+mod union_dispatch;
 mod variable_declaration;
 
 pub use to_ir::*;
+pub(crate) use union_dispatch::union_method_dispatch;
 
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub enum ArrayElement {

@@ -2,13 +2,13 @@ use crate::ir::{Block, Terminal, to_ir};
 use crate::ir::{IRContext, Operation, Statement};
 use crate::passes::type_check_expr::TypedExpr;
 
-pub fn guard<'a>(
+pub fn guard(
 	dependency: Box<TypedExpr>,
 	body: Box<TypedExpr>,
 	block: &mut usize,
 	store: Option<usize>,
 	tail: bool,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	let dep_var = context.var();
 	to_ir(block, *dependency, Some(dep_var), false, context);

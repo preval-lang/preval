@@ -15,18 +15,15 @@ use crate::{
 };
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
-pub struct ImplBlock<'a> {
-	pub members: HashMap<String, Template<'a>>,
+pub struct ImplBlock {
+	pub members: HashMap<String, Template>,
 	pub generics: Vec<String>,
-	pub implementor: InfoTypeExpr<'a>,
-	pub implemented: Option<InfoTypeExpr<'a>>,
+	pub implementor: InfoTypeExpr,
+	pub implemented: Option<InfoTypeExpr>,
 }
 
 #[allow(dead_code)]
-pub fn expect_impl_block<'a>(
-	tokens: &[InfoToken<'a>],
-	i: &mut usize,
-) -> Result<ImplBlock<'a>, InfoParseError<'a>> {
+pub fn expect_impl_block(tokens: &[InfoToken], i: &mut usize) -> Result<ImplBlock, InfoParseError> {
 	*i += 1;
 
 	let generics = expect_generics(tokens, i)?;
@@ -78,7 +75,7 @@ pub fn expect_impl_block<'a>(
 	};
 	*i += 1;
 
-	let mut members: HashMap<String, Template<'a>> = HashMap::new();
+	let mut members: HashMap<String, Template> = HashMap::new();
 
 	let mut i = 0;
 	while i < tokens.len() {

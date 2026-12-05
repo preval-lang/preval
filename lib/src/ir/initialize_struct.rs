@@ -6,12 +6,12 @@ use crate::{
 	typ::TypeId,
 };
 
-pub fn initialize_struct<'a>(
+pub fn initialize_struct(
 	typ: TypeId,
 	fields: HashMap<String, TypedExpr>,
 	block: &mut usize,
 	store: Option<usize>,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	if let Some(store) = store {
 		let mut field_vars: HashMap<String, usize> = HashMap::new();

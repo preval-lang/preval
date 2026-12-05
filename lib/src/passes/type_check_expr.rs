@@ -131,13 +131,13 @@ pub enum ArrayElement<T> {
 	Spread(T),
 }
 
-pub fn infer_expr_type<'a>(
-	expr: InfoExpr<'a>,
-	ins: &mut Instantiator<'a>,
+pub fn infer_expr_type(
+	expr: InfoExpr,
+	ins: &mut Instantiator,
 	scope: &mut Scope,
 	return_type: TypeId,
 	generics: &[TypeId],
-) -> Result<TypedExpr, InfoTypeError<'a>> {
+) -> Result<TypedExpr, InfoTypeError> {
 	match expr.expr {
 		InfoExprKind::Function(args, returns, body) => {
 			let returns = returns
@@ -271,10 +271,10 @@ pub fn infer_expr_type<'a>(
 		}
 		InfoExprKind::InitializeStruct(struct_type_expr, fields) => {
 			let struct_type_id = ins.instantiate(&struct_type_expr, generics)?;
-			let (struct_members, private_fields, module_path) = match ins.type_of(struct_type_id) {
-				Type::Concrete(ConcreteType::Struct { fields, visibility }) => {
-					Ok((fields, visibility.private_fields, visibility.module_path))
-				}
+			let (struct_members, module_path) = match ins.type_of(struct_type_id) {
+				Type::Concrete(ConcreteType::Struct {
+					fields, visibility, ..
+				}) => Ok((fields, visibility.module_path)),
 				other => Err(other),
 			}
 			.map_err(|typ| InfoTypeError {
@@ -283,9 +283,11 @@ pub fn infer_expr_type<'a>(
 			})?;
 
 			if !ins.can_access_private(&module_path) {
-				if let Some(private_field) =
-					fields.keys().find(|field| private_fields.contains(*field))
-				{
+				if let Some(private_field) = fields.keys().find(|field| {
+					struct_members
+						.get(*field)
+						.is_some_and(|member| !member.is_public)
+				}) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
 						error: TypeError::PrivateMember(private_field.clone()),
@@ -313,7 +315,7 @@ pub fn infer_expr_type<'a>(
 				assignees.insert(name.clone(), assignee);
 
 				let slot = if let Some(slot) = struct_members.get(&name) {
-					*slot
+					slot.typ
 				} else {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
@@ -382,34 +384,51 @@ pub fn infer_expr_type<'a>(
 		}
 		InfoExprKind::Access(struct_expr, field_name) => {
 			let struct_typed = infer_expr_type(*struct_expr, ins, scope, return_type, generics)?;
-
-			let (struct_members, private_fields, module_path) = match ins.type_of(struct_typed.typ)
-			{
-				Type::Concrete(ConcreteType::Struct { fields, visibility }) => {
-					Ok((fields, visibility.private_fields, visibility.module_path))
+			let mut members = vec![struct_typed.typ];
+			let mut field_type = None;
+			while let Some(member) = members.pop() {
+				match ins.type_of(member) {
+					Type::Concrete(ConcreteType::Struct {
+						fields, visibility, ..
+					}) => {
+						let member_field =
+							fields.get(&field_name).ok_or_else(|| InfoTypeError {
+								span: expr.idx.clone(),
+								error: TypeError::UnknownField(field_name.clone()),
+							})?;
+						if !member_field.is_public
+							&& !ins.can_access_private(&visibility.module_path)
+						{
+							return Err(InfoTypeError {
+								span: expr.idx.clone(),
+								error: TypeError::PrivateMember(field_name.clone()),
+							});
+						}
+						let member_field_type = member_field.typ;
+						if let Some(field_type) = field_type {
+							if let Err(error) = ins.unify(field_type, member_field_type) {
+								return Err(InfoTypeError {
+									span: expr.idx.clone(),
+									error,
+								});
+							}
+						} else {
+							field_type = Some(member_field_type);
+						}
+					}
+					Type::Union(left, right) => {
+						members.push(left);
+						members.push(right);
+					}
+					other => {
+						return Err(InfoTypeError {
+							span: expr.idx.clone(),
+							error: TypeError::NotAStruct(other),
+						});
+					}
 				}
-				other => Err(other),
 			}
-			.map_err(|typ| InfoTypeError {
-				span: expr.idx.clone(),
-				error: TypeError::NotAStruct(typ),
-			})?;
-
-			if private_fields.contains(&field_name) && !ins.can_access_private(&module_path) {
-				return Err(InfoTypeError {
-					span: expr.idx.clone(),
-					error: TypeError::PrivateMember(field_name.clone()),
-				});
-			}
-
-			let typ = if let Some(slot) = struct_members.get(&field_name) {
-				*slot
-			} else {
-				return Err(InfoTypeError {
-					span: expr.idx.clone(),
-					error: TypeError::UnknownField(field_name.clone()),
-				});
-			};
+			let typ = field_type.expect("field access requires at least one struct member");
 
 			Ok(TypedExpr {
 				typ,

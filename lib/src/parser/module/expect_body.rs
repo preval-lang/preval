@@ -3,11 +3,11 @@ use crate::{
 	tokeniser::{InfoToken, Token},
 };
 
-pub fn expect_body<'a>(
-	tokens: &[InfoToken<'a>],
+pub fn expect_body(
+	tokens: &[InfoToken],
 	i: &mut usize,
 	generics: &[String],
-) -> Result<InfoExpr<'a>, InfoParseError<'a>> {
+) -> Result<InfoExpr, InfoParseError> {
 	if let Some(InfoToken {
 		token: Token::Braces(_),
 		span: _,

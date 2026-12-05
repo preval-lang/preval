@@ -7,15 +7,12 @@ use crate::{
 	tokeniser::{InfoToken, Token},
 };
 
-pub struct Use<'a> {
+pub struct Use {
 	pub name: String,
-	pub typ: InfoTypeExpr<'a>,
+	pub typ: InfoTypeExpr,
 }
 
-pub fn expect_use<'a>(
-	tokens: &[InfoToken<'a>],
-	i: &mut usize,
-) -> Result<Use<'a>, InfoParseError<'a>> {
+pub fn expect_use(tokens: &[InfoToken], i: &mut usize) -> Result<Use, InfoParseError> {
 	*i += 1;
 	let start = *i;
 	while tokens[*i].token != Token::Semicolon {

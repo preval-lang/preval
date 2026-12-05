@@ -4,12 +4,12 @@ use crate::{
 	typ::TypeId,
 };
 
-pub fn is<'a>(
+pub fn is(
 	binding: BindingId,
 	typ: TypeId,
 	block: &mut usize,
 	store: Option<usize>,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	let checked_var = context.var();
 

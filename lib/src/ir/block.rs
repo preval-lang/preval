@@ -7,13 +7,13 @@ use crate::typ::type_id;
 use crate::value::Value;
 use crate::value::primitive::EmptyTuple;
 
-pub fn compile_block<'a>(
+pub fn compile_block(
 	statements: Vec<TypedExpr>,
 	returns: bool,
 	block: &mut usize,
 	store: Option<usize>,
 	tail: bool,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	let mut i = 0;
 	let len = statements.len();

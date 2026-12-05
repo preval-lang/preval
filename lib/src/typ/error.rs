@@ -17,7 +17,7 @@ pub enum TypeError {
 }
 
 #[derive(Debug, Clone)]
-pub struct InfoTypeError<'a> {
-	pub span: Span<'a>,
+pub struct InfoTypeError {
+	pub span: Span,
 	pub error: TypeError,
 }

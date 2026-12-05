@@ -34,7 +34,7 @@ fn add_dir(path: PathBuf, module: &mut Module, path_strings: Vec<String>) {
 					expr: InfoTypeExpr {
 						expr: TypeExpr::Module(child),
 						idx: Span {
-							file: Cow::Owned("asldjlasjd".to_owned()),
+							file: "asldjlasjd".to_owned(),
 							index: 0,
 						},
 					},
@@ -91,7 +91,7 @@ fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
 		Ok(tokens) => tokens,
 		Err(error) => {
 			let (line, column) = get_line_and_column(
-				&std::fs::read_to_string(error.span.file.as_ref()).unwrap(),
+				&std::fs::read_to_string(&error.span.file).unwrap(),
 				error.span.index,
 			)
 			.unwrap();
@@ -104,7 +104,7 @@ fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
 			&InfoTypeExpr {
 				expr: TypeExpr::Name("main".to_string(), vec![]),
 				idx: Span {
-					file: Cow::Borrowed(file!().into()),
+					file: file!().to_string(),
 					index: 0,
 				},
 			},

@@ -8,11 +8,7 @@ use crate::typ::type_id;
 use crate::value::Value;
 use crate::value::primitive::EmptyTuple;
 
-pub fn returns<'a>(
-	value_expr: Option<Box<TypedExpr>>,
-	block: &mut usize,
-	context: &mut IRContext<'_, 'a>,
-) {
+pub fn returns(value_expr: Option<Box<TypedExpr>>, block: &mut usize, context: &mut IRContext<'_>) {
 	let return_var = context.var();
 	context.blocks[*block].terminal = Terminal::Return(if let Some(value_expr) = value_expr {
 		to_ir(block, *value_expr, Some(return_var), true, context);

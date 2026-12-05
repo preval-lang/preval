@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -8,25 +6,25 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Span<'a> {
-	pub file: Cow<'a, str>,
+pub struct Span {
+	pub file: String,
 	pub index: usize,
 }
 
 #[derive(Debug)]
-pub struct InfoError<'a> {
-	pub span: Span<'a>,
-	pub data: Error<'a>,
+pub struct InfoError {
+	pub span: Span,
+	pub data: Error,
 }
 
 #[derive(Debug)]
-pub enum Error<'a> {
-	ParseError(ParseError<'a>),
+pub enum Error {
+	ParseError(ParseError),
 	TypeError(TypeError),
 }
 
-impl<'a> From<InfoParseError<'a>> for InfoError<'a> {
-	fn from(value: InfoParseError<'a>) -> Self {
+impl From<InfoParseError> for InfoError {
+	fn from(value: InfoParseError) -> Self {
 		Self {
 			data: Error::ParseError(value.error),
 			span: value.span,
@@ -34,8 +32,8 @@ impl<'a> From<InfoParseError<'a>> for InfoError<'a> {
 	}
 }
 
-impl<'a> From<InfoTypeError<'a>> for InfoError<'a> {
-	fn from(value: InfoTypeError<'a>) -> Self {
+impl From<InfoTypeError> for InfoError {
+	fn from(value: InfoTypeError) -> Self {
 		Self {
 			data: Error::TypeError(value.error),
 			span: value.span,

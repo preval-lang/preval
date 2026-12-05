@@ -1,13 +1,13 @@
 use std::io::print;
 
 pub struct Console {
-    io: IO
-}
+    io: IO;
 
-pub fn new_console(io: IO): Console {
-    Console{io}
-}
+    pub fn print(self, message: String) {
+        print(self.io, message);
+    }
 
-pub fn print_to_console(console: Console, message: String) {
-    print(console.io, message);
+    pub fn new(io: IO): Console {
+        Console {io}
+    }
 }

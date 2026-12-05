@@ -14,27 +14,27 @@ use crate::ir::{
 	literal::literal, returns::returns, variable_declaration::variable_declaration,
 };
 
-pub struct IRContext<'a, 'typ> {
+pub struct IRContext<'a> {
 	pub generics: &'a [TypeId],
-	pub ins: &'a mut Instantiator<'typ>,
+	pub ins: &'a mut Instantiator,
 	pub blocks: &'a mut Vec<Block>,
 	pub locals: &'a mut HashMap<BindingId, usize>,
 	pub next_var: &'a mut usize,
 }
 
-impl<'a, 'typ> IRContext<'a, 'typ> {
+impl<'a> IRContext<'a> {
 	pub fn var(&mut self) -> usize {
 		*self.next_var += 1;
 		*self.next_var
 	}
 }
 
-pub fn to_ir<'typ>(
+pub fn to_ir(
 	block: &mut usize,
 	expr: TypedExpr,
 	store: Option<usize>,
 	tail: bool,
-	context: &mut IRContext<'_, 'typ>,
+	context: &mut IRContext<'_>,
 ) {
 	match expr.expr {
 		TypedExprKind::Literal(lit) => literal(lit, context.blocks, block, store),

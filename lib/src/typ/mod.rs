@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 mod error;
 mod inference;
@@ -46,8 +46,40 @@ pub enum IntegerSize {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StructVisibility {
-	pub private_fields: HashSet<String>,
 	pub module_path: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ConcreteStructField {
+	pub typ: TypeId,
+	pub is_public: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StructMethod {
+	pub typ: TypeId,
+	pub receiver_type: TypeId,
+	pub declaration_namespace: Option<TypeId>,
+	pub owner_name: Option<String>,
+	pub outer_generics: Vec<TypeId>,
+	pub parameters: usize,
+	pub is_public: bool,
+	#[serde(skip)]
+	pub expr: Option<InfoTypeExpr>,
+	pub source_id: String,
+}
+
+impl PartialEq for StructMethod {
+	fn eq(&self, other: &Self) -> bool {
+		self.typ == other.typ
+			&& self.receiver_type == other.receiver_type
+			&& self.declaration_namespace == other.declaration_namespace
+			&& self.owner_name == other.owner_name
+			&& self.outer_generics == other.outer_generics
+			&& self.parameters == other.parameters
+			&& self.is_public == other.is_public
+			&& self.source_id == other.source_id
+	}
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -62,8 +94,9 @@ pub enum ConcreteType {
 	Bool,
 	String,
 	Struct {
-		fields: HashMap<String, TypeId>,
+		fields: HashMap<String, ConcreteStructField>,
 		visibility: StructVisibility,
+		methods: HashMap<String, StructMethod>,
 	},
 	Array(TypeId),
 	Function(Vec<TypeId>, TypeId, Implementation),
@@ -82,18 +115,15 @@ pub enum Type {
 }
 
 #[derive(Debug, Clone)]
-pub enum TypeExpr<'a> {
-	Union(Box<InfoTypeExpr<'a>>, Box<InfoTypeExpr<'a>>),
-	Name(String, Vec<Option<InfoTypeExpr<'a>>>),
-	Subtype(
-		Option<Box<InfoTypeExpr<'a>>>,
-		String,
-		Vec<Option<InfoTypeExpr<'a>>>,
-	),
+pub enum TypeExpr {
+	Union(Box<InfoTypeExpr>, Box<InfoTypeExpr>),
+	Name(String, Vec<Option<InfoTypeExpr>>),
+	Subtype(Option<Box<InfoTypeExpr>>, String, Vec<Option<InfoTypeExpr>>),
 	Parameter(usize),
-	Struct(HashMap<String, StructField<'a>>),
-	Array(Box<InfoTypeExpr<'a>>),
-	Tuple(Vec<InfoTypeExpr<'a>>),
+	Struct(HashMap<String, StructField>, HashMap<String, Template>),
+	Array(Box<InfoTypeExpr>),
+	SelfType,
+	Tuple(Vec<InfoTypeExpr>),
 	Integer {
 		size: IntegerSize,
 		signed: bool,
@@ -106,13 +136,13 @@ pub enum TypeExpr<'a> {
 	IO,
 
 	Function(
-		Vec<InfoTypeExpr<'a>>,
-		Box<InfoTypeExpr<'a>>,
-		GenericImplementation<'a>,
+		Vec<InfoTypeExpr>,
+		Box<InfoTypeExpr>,
+		GenericImplementation,
 		Vec<String>,
 	),
 
-	Module(Module<'a>),
+	Module(Module),
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
@@ -122,20 +152,20 @@ pub enum Implementation {
 }
 
 #[derive(Debug, Clone)]
-pub enum GenericImplementation<'a> {
+pub enum GenericImplementation {
 	Native(NativeFunction),
-	Normal(Box<crate::parser::expression::InfoExpr<'a>>),
+	Normal(Box<crate::parser::expression::InfoExpr>),
 }
 
 #[derive(Debug, Clone)]
-pub struct Template<'a> {
+pub struct Template {
 	pub parameters: usize,
-	pub expr: InfoTypeExpr<'a>,
+	pub expr: InfoTypeExpr,
 	pub is_public: bool,
 }
 
 #[derive(Debug, Clone)]
-pub struct StructField<'a> {
-	pub typ: InfoTypeExpr<'a>,
+pub struct StructField {
+	pub typ: InfoTypeExpr,
 	pub is_public: bool,
 }

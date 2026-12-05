@@ -24,35 +24,35 @@ impl InfixOp {
 }
 
 #[derive(Debug, Clone)]
-pub enum InfoExprKind<'a> {
-	Index(Box<InfoExpr<'a>>, Box<InfoExpr<'a>>),
-	Array(Vec<ArrayElement<InfoExpr<'a>>>),
-	Name(InfoTypeExpr<'a>),
+pub enum InfoExprKind {
+	Index(Box<InfoExpr>, Box<InfoExpr>),
+	Array(Vec<ArrayElement<InfoExpr>>),
+	Name(InfoTypeExpr),
 	Literal(Literal),
-	Call(Box<InfoExpr<'a>>, Vec<InfoExpr<'a>>),
-	Return(Option<Box<InfoExpr<'a>>>),
-	Block(Vec<InfoExpr<'a>>, bool),
-	Let(String, Option<InfoTypeExpr<'a>>, Box<InfoExpr<'a>>),
+	Call(Box<InfoExpr>, Vec<InfoExpr>),
+	Return(Option<Box<InfoExpr>>),
+	Block(Vec<InfoExpr>, bool),
+	Let(String, Option<InfoTypeExpr>, Box<InfoExpr>),
 	If {
-		cond: Box<InfoExpr<'a>>,
-		then: Box<InfoExpr<'a>>,
-		els: Option<Box<InfoExpr<'a>>>,
+		cond: Box<InfoExpr>,
+		then: Box<InfoExpr>,
+		els: Option<Box<InfoExpr>>,
 	},
-	InitializeStruct(InfoTypeExpr<'a>, HashMap<String, InfoExpr<'a>>),
-	Access(Box<InfoExpr<'a>>, String),
+	InitializeStruct(InfoTypeExpr, HashMap<String, InfoExpr>),
+	Access(Box<InfoExpr>, String),
 	Guard {
-		dependency: Box<InfoExpr<'a>>,
-		body: Box<InfoExpr<'a>>,
+		dependency: Box<InfoExpr>,
+		body: Box<InfoExpr>,
 	},
 	Is {
 		name: String,
-		typ: InfoTypeExpr<'a>,
+		typ: InfoTypeExpr,
 	},
-	MethodAccess(Box<InfoExpr<'a>>, String, Vec<Option<InfoTypeExpr<'a>>>),
+	MethodAccess(Box<InfoExpr>, String, Vec<Option<InfoTypeExpr>>),
 	Function(
-		Vec<(String, Option<InfoTypeExpr<'a>>)>,
-		Option<InfoTypeExpr<'a>>,
-		Box<InfoExpr<'a>>,
+		Vec<(String, Option<InfoTypeExpr>)>,
+		Option<InfoTypeExpr>,
+		Box<InfoExpr>,
 	),
 }
 
@@ -63,34 +63,34 @@ pub enum ArrayElement<T> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InfoExpr<'a> {
-	pub idx: Span<'a>,
-	pub expr: InfoExprKind<'a>,
+pub struct InfoExpr {
+	pub idx: Span,
+	pub expr: InfoExprKind,
 }
 
-pub struct InfoParseError<'a> {
-	pub span: Span<'a>,
-	pub error: ParseError<'a>,
+pub struct InfoParseError {
+	pub span: Span,
+	pub error: ParseError,
 }
 
 #[derive(Debug)]
-pub enum ParseError<'a> {
+pub enum ParseError {
 	ExpectedName,
-	ExpectedExpression(Vec<InfoToken<'a>>),
-	ExpectedString(InfoToken<'a>),
+	ExpectedExpression(Vec<InfoToken>),
+	ExpectedString(InfoToken),
 	ExpectedTopLevel,
-	ExpectedFunctionSignature(InfoToken<'a>),
-	ExpectedSemicolon(InfoToken<'a>),
+	ExpectedFunctionSignature(InfoToken),
+	ExpectedSemicolon(InfoToken),
 	ExpectedAssign,
 	DuplicateName,
-	TypeUndefined(Vec<InfoToken<'a>>),
+	TypeUndefined(Vec<InfoToken>),
 	UnclosedAngleBrackets,
 }
 
-pub fn parse_expression<'a>(
-	tokens: &[InfoToken<'a>],
+pub fn parse_expression(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<InfoExpr<'a>, InfoParseError<'a>> {
+) -> Result<InfoExpr, InfoParseError> {
 	if let Some(expr) = try_parse_parens(tokens, generics)? {
 		return Ok(expr);
 	}
@@ -166,10 +166,10 @@ pub fn parse_expression<'a>(
 	todo!("expected expression error span should be passed to parse_expression")
 }
 
-fn try_parse_fn<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_fn(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	let mut i = 0;
 	if tokens[i].token != Token::Keyword(Keyword::Fn) {
 		return Ok(None);
@@ -247,10 +247,10 @@ fn try_parse_fn<'a>(
 	}));
 }
 
-fn try_parse_method_access<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_method_access(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	let (index, _) = if let Some(a) = tokens
 		.iter()
 		.enumerate()
@@ -285,11 +285,11 @@ fn try_parse_method_access<'a>(
 	}));
 }
 
-fn try_parse_infix_op<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_infix_op(
+	tokens: &[InfoToken],
 	generics: &[String],
 	op: InfixOp,
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	let (op_index, _) = if let Some(a) = tokens
 		.iter()
 		.enumerate()
@@ -315,10 +315,10 @@ fn try_parse_infix_op<'a>(
 	}))
 }
 
-fn try_parse_let<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_let(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let Some(InfoToken {
 		token: Token::Keyword(Keyword::Let),
 		span: let_idx,
@@ -372,10 +372,10 @@ fn try_parse_let<'a>(
 	Ok(None)
 }
 
-fn try_parse_array<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_array(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	let [
 		InfoToken {
 			token: Token::Index(contents),
@@ -419,10 +419,10 @@ fn try_parse_array<'a>(
 	}))
 }
 
-fn try_parse_guard<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_guard(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Keyword(Keyword::Guard),
@@ -446,10 +446,10 @@ fn try_parse_guard<'a>(
 	Ok(None)
 }
 
-fn try_parse_is<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_is(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Name(name),
@@ -473,10 +473,10 @@ fn try_parse_is<'a>(
 	Ok(None)
 }
 
-fn try_parse_if<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_if(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Keyword(Keyword::If),
@@ -509,10 +509,10 @@ fn try_parse_if<'a>(
 	Ok(None)
 }
 
-fn try_parse_struct<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_struct(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		type_tokens @ ..,
 		InfoToken {
@@ -558,10 +558,10 @@ fn try_parse_struct<'a>(
 	}
 }
 
-fn try_parse_return<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_return(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Keyword(Keyword::Return),
@@ -584,10 +584,10 @@ fn try_parse_return<'a>(
 	Ok(None)
 }
 
-fn try_parse_index<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_index(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		left @ ..,
 		InfoToken {
@@ -607,10 +607,10 @@ fn try_parse_index<'a>(
 	Ok(None)
 }
 
-fn try_parse_parens<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_parens(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Parens(contents),
@@ -623,10 +623,10 @@ fn try_parse_parens<'a>(
 	Ok(None)
 }
 
-fn try_parse_dot<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_dot(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		left @ ..,
 		InfoToken {
@@ -648,10 +648,10 @@ fn try_parse_dot<'a>(
 	Ok(None)
 }
 
-fn try_parse_call<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_call(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		left @ ..,
 		InfoToken {
@@ -674,10 +674,10 @@ fn try_parse_call<'a>(
 	Ok(None)
 }
 
-fn try_parse_block<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_block(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Braces(contents),
@@ -709,19 +709,17 @@ fn try_parse_block<'a>(
 	Ok(None)
 }
 
-fn try_parse_name<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_name(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoExpr>, InfoParseError> {
 	Ok(Some(InfoExpr {
 		idx: tokens[0].span.clone(),
 		expr: InfoExprKind::Name(parse_type(tokens, generics)?),
 	}))
 }
 
-fn try_parse_literal<'a>(
-	tokens: &[InfoToken<'a>],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+fn try_parse_literal(tokens: &[InfoToken]) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Literal(value),
@@ -737,9 +735,7 @@ fn try_parse_literal<'a>(
 	Ok(None)
 }
 
-fn try_parse_boolean<'a>(
-	tokens: &[InfoToken<'a>],
-) -> Result<Option<InfoExpr<'a>>, InfoParseError<'a>> {
+fn try_parse_boolean(tokens: &[InfoToken]) -> Result<Option<InfoExpr>, InfoParseError> {
 	if let [
 		InfoToken {
 			token: Token::Keyword(Keyword::Bool(value)),

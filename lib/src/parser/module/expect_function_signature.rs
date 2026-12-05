@@ -10,10 +10,18 @@ use crate::{
 	typ::TypeExpr,
 };
 
-pub fn expect_function_signature<'a>(
-	tokens: &[InfoToken<'a>],
+pub fn expect_function_signature(
+	tokens: &[InfoToken],
 	i: &mut usize,
-) -> Result<Signature<'a>, InfoParseError<'a>> {
+) -> Result<Signature, InfoParseError> {
+	expect_function_signature_with_generics(tokens, i, &[])
+}
+
+pub fn expect_function_signature_with_generics(
+	tokens: &[InfoToken],
+	i: &mut usize,
+	outer_generics: &[String],
+) -> Result<Signature, InfoParseError> {
 	if let Token::Name(name) = &tokens[*i].token {
 		let name_idx = tokens[*i].span.clone();
 		*i += 1;
@@ -58,6 +66,11 @@ pub fn expect_function_signature<'a>(
 		} else {
 			Vec::new()
 		};
+		let all_generics = outer_generics
+			.iter()
+			.cloned()
+			.chain(generics.iter().cloned())
+			.collect::<Vec<_>>();
 
 		if let Token::Parens(contents) = &tokens[*i].token {
 			for arg_colon_type in read_punctuated(contents, Token::Comma)? {
@@ -73,8 +86,25 @@ pub fn expect_function_signature<'a>(
 					typ @ ..,
 				] = &arg_colon_type[..]
 				{
-					let typ = parse_type(typ, &generics)?;
+					let typ = parse_type(typ, &all_generics)?;
 					args.push((name.clone(), typ));
+				}
+				if let [
+					InfoToken {
+						token: Token::Name(name),
+						span,
+					},
+				] = &arg_colon_type[..]
+				{
+					if name == "self" {
+						args.push((
+							name.clone(),
+							InfoTypeExpr {
+								expr: TypeExpr::SelfType,
+								idx: span.clone(),
+							},
+						));
+					}
 				}
 			}
 			*i += 1;
@@ -95,7 +125,7 @@ pub fn expect_function_signature<'a>(
 				*i += 1;
 			}
 
-			parse_type(&tokens[start..*i], &generics)?
+			parse_type(&tokens[start..*i], &all_generics)?
 		} else {
 			InfoTypeExpr {
 				expr: TypeExpr::Tuple(Vec::new()),
@@ -119,11 +149,11 @@ pub fn expect_function_signature<'a>(
 }
 
 #[derive(Clone, Debug)]
-pub struct Signature<'a> {
+pub struct Signature {
 	pub name: String,
-	pub name_idx: Span<'a>,
+	pub name_idx: Span,
 	pub generics: Vec<String>,
 	pub args: Vec<String>,
-	pub arg_types: Vec<InfoTypeExpr<'a>>,
-	pub return_type: InfoTypeExpr<'a>,
+	pub arg_types: Vec<InfoTypeExpr>,
+	pub return_type: InfoTypeExpr,
 }

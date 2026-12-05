@@ -1,8 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::{
-	ConcreteType, Implementation, Instantiator, StructVisibility, Type, TypeId, TypeStore,
-	inference::InferenceContext,
+	ConcreteStructField, ConcreteType, Implementation, Instantiator, StructVisibility, Type,
+	TypeId, TypeStore, inference::InferenceContext,
 };
 use crate::value::native::NativeFunction;
 
@@ -59,18 +59,30 @@ fn structural_unification_reaches_nested_types() {
 
 	let struct_variable = inference.fresh_var(&mut types);
 	let actual_struct = types.add(Type::Concrete(ConcreteType::Struct {
-		fields: HashMap::from([("value".to_string(), struct_variable)]),
+		fields: HashMap::from([(
+			"value".to_string(),
+			ConcreteStructField {
+				typ: struct_variable,
+				is_public: true,
+			},
+		)]),
 		visibility: StructVisibility {
-			private_fields: Default::default(),
 			module_path: Vec::new(),
 		},
+		methods: HashMap::new(),
 	}));
 	let expected_struct = types.add(Type::Concrete(ConcreteType::Struct {
-		fields: HashMap::from([("value".to_string(), boolean)]),
+		fields: HashMap::from([(
+			"value".to_string(),
+			ConcreteStructField {
+				typ: boolean,
+				is_public: true,
+			},
+		)]),
 		visibility: StructVisibility {
-			private_fields: Default::default(),
 			module_path: Vec::new(),
 		},
+		methods: HashMap::new(),
 	}));
 
 	assert!(inference.unify(actual_struct, expected_struct, &types));
@@ -80,11 +92,17 @@ fn structural_unification_reaches_nested_types() {
 #[test]
 fn struct_visibility_survives_serialization() {
 	let typ = Type::Concrete(ConcreteType::Struct {
-		fields: HashMap::from([("secret".to_string(), TypeId::from_index(1))]),
+		fields: HashMap::from([(
+			"secret".to_string(),
+			ConcreteStructField {
+				typ: TypeId::from_index(1),
+				is_public: false,
+			},
+		)]),
 		visibility: StructVisibility {
-			private_fields: HashSet::from(["secret".to_string()]),
 			module_path: vec!["parent".to_string()],
 		},
+		methods: HashMap::new(),
 	});
 
 	let serialized = ron::to_string(&typ).unwrap();

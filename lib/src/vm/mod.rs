@@ -22,6 +22,67 @@ pub enum RunResult {
 	Residualise, // Native functions only! Because all preval functions can be partially evaluated even if there are no known arguments
 }
 
+#[cfg(test)]
+mod tests {
+	use std::collections::HashMap;
+
+	use crate::{
+		ir::{Block, Callable, Operation, Statement, Terminal},
+		passes::remove_unused::{Usage, remove_unused},
+		typ::type_id,
+		value::{Value, primitive::IO},
+	};
+
+	use super::{RunResult, evaluate};
+
+	#[test]
+	#[should_panic(expected = "Use of poisoned var 0")]
+	fn unknown_guard_still_checks_poison_in_its_residual_body() {
+		let blocks = vec![
+			Block {
+				statements: Vec::new(),
+				terminal: Terminal::Guard {
+					dependency: 1,
+					body: 1,
+					continuation: 2,
+				},
+			},
+			Block {
+				statements: vec![Statement {
+					store: None,
+					operation: Operation::Call {
+						function: Callable::Var(3),
+						args: vec![0],
+					},
+				}],
+				terminal: Terminal::Jump(2),
+			},
+			Block {
+				statements: vec![Statement {
+					store: Some(2),
+					operation: Operation::LoadLiteral(Value::new(
+						crate::value::primitive::EmptyTuple,
+						type_id::empty_tuple,
+					)),
+				}],
+				terminal: Terminal::Return(2),
+			},
+		];
+		let mut vars = HashMap::from([(0, Some(Value::new(IO, type_id::IO))), (1, None)]);
+		let RunResult::Partial(partial) =
+			evaluate(&mut Vec::new(), blocks, &mut vars, 0, Vec::new())
+		else {
+			panic!("an unknown guard must leave a residual body");
+		};
+
+		remove_unused(
+			&partial.blocks,
+			partial.start_block,
+			HashMap::from([(0, Usage::Value)]),
+		);
+	}
+}
+
 pub fn evaluate(
 	module: &mut Vec<Type>,
 	blocks: Vec<Block>,
@@ -42,6 +103,7 @@ pub fn evaluate_with_captures(
 ) -> RunResult {
 	let mut last_block_num = start_block;
 	let mut block_num = start_block;
+	let mut residualised_guard = false;
 
 	loop {
 		let mut out: Vec<Statement> = Vec::new();
@@ -194,6 +256,7 @@ pub fn evaluate_with_captures(
 						statements: out,
 						terminal: Terminal::Jump(body),
 					};
+					residualised_guard = true;
 					last_block_num = block_num;
 					block_num = continuation;
 				}
@@ -443,10 +506,10 @@ pub fn evaluate_with_captures(
 				};
 				if !residualise {
 					match vars.get(&var) {
-						Some(Some(var)) => {
+						Some(Some(var)) if !residualised_guard => {
 							return RunResult::Concrete(var.clone());
 						}
-						Some(None) => {
+						Some(Some(_)) | Some(None) => {
 							return RunResult::Partial(Partial {
 								blocks,
 								start_block,
@@ -457,6 +520,7 @@ pub fn evaluate_with_captures(
 						None => panic!("Undefined variable in return"),
 					}
 				}
+
 				return RunResult::Partial(Partial {
 					blocks,
 					start_block,

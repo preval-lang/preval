@@ -6,10 +6,10 @@ use crate::{
 	tokeniser::{InfoToken, Token},
 };
 
-pub fn expect_name_and_generics<'a>(
-	tokens: &[InfoToken<'a>],
+pub fn expect_name_and_generics(
+	tokens: &[InfoToken],
 	i: &mut usize,
-) -> Result<(String, Vec<String>), InfoParseError<'a>> {
+) -> Result<(String, Vec<String>), InfoParseError> {
 	let name = if let Token::Name(name) = &tokens[*i].token {
 		Ok(name)
 	} else {

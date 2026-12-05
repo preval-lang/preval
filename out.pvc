@@ -7,12 +7,16 @@
                     operation: LoadLiteral((Tuple([]), "()", 2)),
                 ),
                 (
-                    store: Some(6),
-                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(2),operation:LoadLocal(src:0)),(store:Some(3),operation:LoadLiteral((String,\"\\\"Hello\\\"\",3))),(store:Some(4),operation:LoadFunction(10)),(store:None,operation:Call(function:Var(4),args:[2,3])),(store:Some(1),operation:LoadLiteral((Tuple([]),\"()\",2)))],terminal:Return(1))],exported:false,generics:[],captures:[])", 11)),
+                    store: Some(5),
+                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(2),operation:LoadLocal(src:0)),(store:Some(1),operation:InitializeStruct(8,{\"io\":2}))],terminal:Return(1))],exported:false,generics:[],captures:[])", 15)),
                 ),
                 (
-                    store: Some(5),
-                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(2),operation:LoadLocal(src:0)),(store:Some(1),operation:InitializeStruct(7,{\"io\":2}))],terminal:Return(1))],exported:false,generics:[],captures:[])", 8)),
+                    store: Some(8),
+                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(4),operation:LoadLocal(src:0)),(store:Some(3),operation:Access(4,\"io\")),(store:Some(5),operation:LoadLocal(src:1)),(store:Some(6),operation:LoadFunction(7)),(store:None,operation:Call(function:Var(6),args:[3,5])),(store:Some(2),operation:LoadLiteral((Tuple([]),\"()\",2)))],terminal:Return(2))],exported:false,generics:[],captures:[])", 17)),
+                ),
+                (
+                    store: Some(7),
+                    operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
                 ),
                 (
                     store: Some(4),
@@ -35,7 +39,7 @@
                                         ),
                                         (
                                             store: Some(1),
-                                            operation: InitializeStruct(7, {
+                                            operation: InitializeStruct(8, {
                                                 "io": 2,
                                             }),
                                         ),
@@ -53,6 +57,12 @@
                     ),
                 ),
                 (
+                    store: Some(6),
+                    operation: LoadLocal(
+                        src: 3,
+                    ),
+                ),
+                (
                     store: None,
                     operation: Call(
                         function: Partial((
@@ -60,78 +70,39 @@
                                 (
                                     statements: [
                                         (
-                                            store: Some(4),
-                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(4),operation:LoadLocal(src:0)),(store:Some(3),operation:Access(4,\"io\")),(store:Some(5),operation:LoadLocal(src:1)),(store:Some(6),operation:LoadFunction(9)),(store:None,operation:Call(function:Var(6),args:[3,5])),(store:Some(2),operation:LoadLiteral((Tuple([]),\"()\",2)))],terminal:Return(2))],exported:false,generics:[],captures:[])", 10)),
+                                            store: Some(6),
+                                            operation: LoadLiteral((NativeFunction, "(lib_name:\"print\",func_name:\"print\")", 7)),
                                         ),
                                         (
-                                            store: Some(1),
-                                            operation: LoadLiteral((Tuple([]), "()", 2)),
-                                        ),
-                                        (
-                                            store: Some(3),
-                                            operation: LoadLiteral((String, "\"Hello\"", 3)),
+                                            store: Some(5),
+                                            operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
                                         ),
                                         (
                                             store: Some(2),
+                                            operation: LoadLiteral((Tuple([]), "()", 2)),
+                                        ),
+                                        (
+                                            store: Some(4),
                                             operation: LoadLocal(
                                                 src: 0,
                                             ),
                                         ),
                                         (
+                                            store: Some(3),
+                                            operation: Access(4, "io"),
+                                        ),
+                                        (
                                             store: None,
                                             operation: Call(
-                                                function: Partial((
-                                                    blocks: [
-                                                        (
-                                                            statements: [
-                                                                (
-                                                                    store: Some(5),
-                                                                    operation: LoadLiteral((String, "\"Hello\"", 3)),
-                                                                ),
-                                                                (
-                                                                    store: Some(6),
-                                                                    operation: LoadLiteral((NativeFunction, "(lib_name:\"print\",func_name:\"print\")", 9)),
-                                                                ),
-                                                                (
-                                                                    store: Some(2),
-                                                                    operation: LoadLiteral((Tuple([]), "()", 2)),
-                                                                ),
-                                                                (
-                                                                    store: Some(4),
-                                                                    operation: LoadLocal(
-                                                                        src: 0,
-                                                                    ),
-                                                                ),
-                                                                (
-                                                                    store: Some(3),
-                                                                    operation: Access(4, "io"),
-                                                                ),
-                                                                (
-                                                                    store: None,
-                                                                    operation: Call(
-                                                                        function: Var(6),
-                                                                        args: [
-                                                                            3,
-                                                                            5,
-                                                                        ],
-                                                                    ),
-                                                                ),
-                                                            ],
-                                                            terminal: Return(2),
-                                                        ),
-                                                    ],
-                                                    start_block: 0,
-                                                    generics: [],
-                                                    captures: [],
-                                                )),
+                                                function: Var(6),
                                                 args: [
-                                                    2,
                                                     3,
+                                                    5,
                                                 ],
                                             ),
                                         ),
                                     ],
-                                    terminal: Return(1),
+                                    terminal: Return(2),
                                 ),
                             ],
                             start_block: 0,
@@ -139,7 +110,8 @@
                             captures: [],
                         )),
                         args: [
-                            3,
+                            6,
+                            7,
                         ],
                     ),
                 ),
@@ -166,23 +138,113 @@
         "std",
         "io",
     ])),
+    Concrete(Function([
+        4,
+        3,
+    ], 2, Native((
+        lib_name: "print",
+        func_name: "print",
+    )))),
     Concrete(Struct(
         fields: {
-            "io": 4,
+            "io": (
+                typ: 4,
+                is_public: false,
+            ),
         },
         visibility: (
-            private_fields: [
-                "io",
-            ],
             module_path: [
                 "std",
                 "io",
             ],
         ),
+        methods: {},
+    )),
+    Concrete(Function([
+        8,
+        3,
+    ], 2, Normal([]))),
+    Concrete(Function([
+        4,
+    ], 8, Normal([]))),
+    Concrete(Struct(
+        fields: {
+            "io": (
+                typ: 4,
+                is_public: false,
+            ),
+        },
+        visibility: (
+            module_path: [
+                "std",
+                "io",
+            ],
+        ),
+        methods: {
+            "new": (
+                typ: 10,
+                receiver_type: 8,
+                declaration_namespace: Some(6),
+                owner_name: Some("Console"),
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:148",
+            ),
+            "print": (
+                typ: 9,
+                receiver_type: 8,
+                declaration_namespace: Some(6),
+                owner_name: Some("Console"),
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:66",
+            ),
+        },
     )),
     Concrete(Function([
         4,
-    ], 7, Normal([
+    ], 11, Normal([]))),
+    Concrete(Struct(
+        fields: {
+            "io": (
+                typ: 4,
+                is_public: false,
+            ),
+        },
+        visibility: (
+            module_path: [
+                "std",
+                "io",
+            ],
+        ),
+        methods: {
+            "new": (
+                typ: 12,
+                receiver_type: 8,
+                declaration_namespace: Some(6),
+                owner_name: None,
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:148",
+            ),
+            "print": (
+                typ: 9,
+                receiver_type: 8,
+                declaration_namespace: Some(6),
+                owner_name: None,
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:66",
+            ),
+        },
+    )),
+    Concrete(Function([
+        4,
+    ], 8, Normal([
         (
             statements: [
                 (
@@ -193,7 +255,7 @@
                 ),
                 (
                     store: Some(1),
-                    operation: InitializeStruct(7, {
+                    operation: InitializeStruct(8, {
                         "io": 2,
                     }),
                 ),
@@ -203,13 +265,27 @@
     ]))),
     Concrete(Function([
         4,
-        3,
-    ], 2, Native((
-        lib_name: "print",
-        func_name: "print",
-    )))),
+    ], 11, Normal([
+        (
+            statements: [
+                (
+                    store: Some(2),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(1),
+                    operation: InitializeStruct(8, {
+                        "io": 2,
+                    }),
+                ),
+            ],
+            terminal: Return(1),
+        ),
+    ]))),
     Concrete(Function([
-        7,
+        8,
         3,
     ], 2, Normal([
         (
@@ -232,7 +308,7 @@
                 ),
                 (
                     store: Some(6),
-                    operation: LoadFunction(9),
+                    operation: LoadFunction(7),
                 ),
                 (
                     store: None,
@@ -253,40 +329,47 @@
         ),
     ]))),
     Concrete(Function([
-        7,
+        11,
+        3,
     ], 2, Normal([
         (
             statements: [
                 (
-                    store: Some(2),
+                    store: Some(4),
                     operation: LoadLocal(
                         src: 0,
                     ),
                 ),
                 (
                     store: Some(3),
-                    operation: LoadLiteral((String, "\"Hello\"", 3)),
+                    operation: Access(4, "io"),
                 ),
                 (
-                    store: Some(4),
-                    operation: LoadFunction(10),
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadFunction(7),
                 ),
                 (
                     store: None,
                     operation: Call(
-                        function: Var(4),
+                        function: Var(6),
                         args: [
-                            2,
                             3,
+                            5,
                         ],
                     ),
                 ),
                 (
-                    store: Some(1),
+                    store: Some(2),
                     operation: LoadLiteral((Tuple([]), "()", 2)),
                 ),
             ],
-            terminal: Return(1),
+            terminal: Return(2),
         ),
     ]))),
     Concrete(Function([
@@ -303,7 +386,7 @@
                 ),
                 (
                     store: Some(5),
-                    operation: LoadFunction(8),
+                    operation: LoadFunction(15),
                 ),
                 (
                     store: Some(3),
@@ -316,14 +399,25 @@
                 ),
                 (
                     store: Some(6),
-                    operation: LoadFunction(11),
+                    operation: LoadLocal(
+                        src: 3,
+                    ),
+                ),
+                (
+                    store: Some(7),
+                    operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
+                ),
+                (
+                    store: Some(8),
+                    operation: LoadFunction(17),
                 ),
                 (
                     store: None,
                     operation: Call(
-                        function: Var(6),
+                        function: Var(8),
                         args: [
-                            3,
+                            6,
+                            7,
                         ],
                     ),
                 ),

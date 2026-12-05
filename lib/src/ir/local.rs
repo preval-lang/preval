@@ -7,7 +7,7 @@ pub fn local(
 	binding: BindingId,
 	block: &mut usize,
 	store: Option<usize>,
-	context: &mut IRContext<'_, '_>,
+	context: &mut IRContext<'_>,
 ) {
 	if let Some(store) = store {
 		match context.locals[&binding] {

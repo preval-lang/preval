@@ -2,7 +2,7 @@ use crate::typ::{Type, TypeError, TypeId};
 
 use super::Instantiator;
 
-impl Instantiator<'_> {
+impl Instantiator {
 	pub fn type_of(&mut self, index: TypeId) -> Type {
 		let resolved = self.inference.resolve(index, &self.type_store);
 		self.type_store.type_of(resolved)

@@ -9,7 +9,7 @@ pub fn array(
 	elements: Vec<ArrayElement<TypedExpr>>,
 	block: &mut usize,
 	store: Option<usize>,
-	context: &mut IRContext<'_, '_>,
+	context: &mut IRContext<'_>,
 ) {
 	let mut values = Vec::with_capacity(elements.len());
 	for element in elements {

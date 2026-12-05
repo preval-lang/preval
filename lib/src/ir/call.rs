@@ -6,13 +6,13 @@ use crate::ir::Terminal;
 use crate::ir::to_ir;
 use crate::passes::type_check_expr::TypedExpr;
 
-pub fn call<'a>(
+pub fn call(
 	callee: Box<TypedExpr>,
 	args: Vec<TypedExpr>,
 	block: &mut usize,
 	store: Option<usize>,
 	tail: bool,
-	context: &mut IRContext<'_, 'a>,
+	context: &mut IRContext<'_>,
 ) {
 	let callee = *callee;
 

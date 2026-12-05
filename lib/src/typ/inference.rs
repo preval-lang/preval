@@ -114,10 +114,18 @@ impl InferenceContext {
 			| (ConcreteType::IO, ConcreteType::IO) => true,
 			(ConcreteType::Module(left), ConcreteType::Module(right)) => left == right,
 			(
-				ConcreteType::Struct { fields: left, .. },
-				ConcreteType::Struct { fields: right, .. },
+				ConcreteType::Struct {
+					fields: left,
+					methods: left_methods,
+					..
+				},
+				ConcreteType::Struct {
+					fields: right,
+					methods: right_methods,
+					..
+				},
 			) => {
-				if left.len() != right.len() {
+				if left.len() != right.len() || left_methods.len() != right_methods.len() {
 					return false;
 				}
 				let mut pairs = Vec::with_capacity(left.len());
@@ -125,7 +133,54 @@ impl InferenceContext {
 					let Some(right_type) = right.get(&name) else {
 						return false;
 					};
-					pairs.push((left_type, *right_type));
+					if left_type.is_public != right_type.is_public {
+						return false;
+					}
+					pairs.push((left_type.typ, right_type.typ));
+				}
+				for (name, left_method) in left_methods {
+					let Some(right_method) = right_methods.get(&name) else {
+						return false;
+					};
+					if left_method.is_public != right_method.is_public {
+						return false;
+					}
+					let (left_args, left_return) = match types.type_of(left_method.typ) {
+						Type::Concrete(ConcreteType::Function(args, ret, _)) => (args, ret),
+						_ => return false,
+					};
+					let (right_args, right_return) = match types.type_of(right_method.typ) {
+						Type::Concrete(ConcreteType::Function(args, ret, _)) => (args, ret),
+						_ => return false,
+					};
+					let left_has_receiver = left_args.first() == Some(&left_method.receiver_type);
+					let right_has_receiver =
+						right_args.first() == Some(&right_method.receiver_type);
+					if left_has_receiver != right_has_receiver
+						|| left_args.len() != right_args.len()
+					{
+						return false;
+					}
+					pairs.extend(
+						left_args
+							.iter()
+							.skip(usize::from(left_has_receiver))
+							.copied()
+							.zip(
+								right_args
+									.iter()
+									.skip(usize::from(right_has_receiver))
+									.copied(),
+							),
+					);
+					let left_returns_self = left_return == left_method.receiver_type;
+					let right_returns_self = right_return == right_method.receiver_type;
+					if left_returns_self != right_returns_self {
+						return false;
+					}
+					if !left_returns_self {
+						pairs.push((left_return, right_return));
+					}
 				}
 				self.try_unify_pairs(&pairs, types)
 			}
@@ -274,6 +329,7 @@ impl InferenceContext {
 			}
 			Type::Concrete(ConcreteType::Struct { fields, .. }) => fields
 				.into_values()
+				.map(|field| field.typ)
 				.any(|field| self.occurs(var, field, types, visited)),
 			Type::Concrete(ConcreteType::Array(element)) => {
 				self.occurs(var, element, types, visited)

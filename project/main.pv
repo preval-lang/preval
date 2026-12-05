@@ -1,11 +1,4 @@
-use std::io::Console;
-use std::io::print_to_console;
-use std::io::new_console;
-
 fn main(compile_io: IO, io: IO) {
-	do_something_with_console(new_console(io));
-}
-
-fn do_something_with_console(console: Console) {
-	print_to_console(console, "Hello");
+	let console = std::io::Console::new(io);
+	console:print("Hello, World!");
 }

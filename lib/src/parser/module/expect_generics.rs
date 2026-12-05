@@ -3,10 +3,7 @@ use crate::{
 	tokeniser::{InfoToken, Token},
 };
 
-pub fn expect_generics<'a>(
-	tokens: &[InfoToken<'a>],
-	i: &mut usize,
-) -> Result<Vec<String>, InfoParseError<'a>> {
+pub fn expect_generics(tokens: &[InfoToken], i: &mut usize) -> Result<Vec<String>, InfoParseError> {
 	let generics_tokens = if let Token::LessThan = &tokens[*i].token {
 		*i += 1;
 		let start = *i;

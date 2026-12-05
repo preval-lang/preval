@@ -1,15 +1,15 @@
-use std::{borrow::Cow, collections::HashMap};
+use std::collections::HashMap;
 
 use crate::{
 	error::Span,
-	ir::{Block, IRContext, Terminal, to_ir},
+	ir::{Block, IRContext, Terminal, to_ir, union_method_dispatch},
 	parser::{module::Module, typ::InfoTypeExpr},
 	passes::type_check_expr::{Scope, infer_expr_type},
 };
 
 use super::super::{
-	ConcreteType, GenericImplementation, Implementation, InfoTypeError, IntegerSize, Template,
-	Type, TypeError, TypeExpr, TypeId, TypeStore,
+	ConcreteStructField, ConcreteType, GenericImplementation, Implementation, InfoTypeError,
+	IntegerSize, StructMethod, Template, Type, TypeError, TypeExpr, TypeId, TypeStore,
 };
 use super::Instantiator;
 
@@ -54,7 +54,7 @@ type_ids! {
 	IO => TypeExpr::IO,
 }
 
-impl<'a> Instantiator<'a> {
+impl Instantiator {
 	pub fn new() -> Self {
 		let mut global_namespace = Module {
 			path: Vec::new(),
@@ -70,7 +70,7 @@ impl<'a> Instantiator<'a> {
 					expr: InfoTypeExpr {
 						expr: typ.clone(),
 						idx: Span {
-							file: Cow::Borrowed(file!().into()),
+							file: file!().to_string(),
 							index: 0,
 						},
 					},
@@ -86,6 +86,8 @@ impl<'a> Instantiator<'a> {
 			subtype_members: HashMap::new(),
 			current_module_path: Vec::new(),
 			current_namespace: None,
+			current_self_type: None,
+			current_self_type_name: None,
 		}
 	}
 
@@ -95,11 +97,11 @@ impl<'a> Instantiator<'a> {
 
 	pub fn instantiate_in_module(
 		&mut self,
-		expr: &InfoTypeExpr<'a>,
+		expr: &InfoTypeExpr,
 		generics: &[TypeId],
 		module_path: &[String],
 		namespace: Option<TypeId>,
-	) -> Result<TypeId, InfoTypeError<'a>> {
+	) -> Result<TypeId, InfoTypeError> {
 		let previous_path = std::mem::replace(&mut self.current_module_path, module_path.to_vec());
 		let previous_namespace = std::mem::replace(&mut self.current_namespace, namespace);
 		let result = self.instantiate(expr, generics);
@@ -111,11 +113,167 @@ impl<'a> Instantiator<'a> {
 	pub fn instantiate_name(
 		&mut self,
 		n: &String,
-		params: &Vec<Option<InfoTypeExpr<'a>>>,
-		span: &Span<'a>,
+		params: &Vec<Option<InfoTypeExpr>>,
+		span: &Span,
 		generics: &[TypeId],
 		namespace: Option<TypeId>,
-	) -> Result<TypeId, InfoTypeError<'a>> {
+	) -> Result<TypeId, InfoTypeError> {
+		if namespace.is_none() && params.is_empty() {
+			if let (Some(name), Some(self_type)) =
+				(&self.current_self_type_name, self.current_self_type)
+			{
+				if name == n {
+					return Ok(self_type);
+				}
+			}
+		}
+
+		if let Some(namespace_id) = namespace {
+			if let Type::Union(left, right) = self.type_of(namespace_id) {
+				let left_method = self.instantiate_name(n, params, span, generics, Some(left))?;
+				let right_method = self.instantiate_name(n, params, span, generics, Some(right))?;
+				let (left_args, left_return, left_implementation) = match self.type_of(left_method)
+				{
+					Type::Concrete(ConcreteType::Function(args, ret, implementation)) => {
+						(args, ret, implementation)
+					}
+					other => {
+						return Err(InfoTypeError {
+							span: span.clone(),
+							error: TypeError::NotAFunction(other),
+						});
+					}
+				};
+				let (right_args, right_return) = match self.type_of(right_method) {
+					Type::Concrete(ConcreteType::Function(args, ret, _)) => (args, ret),
+					other => {
+						return Err(InfoTypeError {
+							span: span.clone(),
+							error: TypeError::NotAFunction(other),
+						});
+					}
+				};
+				let same_signature = if left_args.len() == right_args.len() {
+					let mut signature_check = self.clone();
+					left_args
+						.iter()
+						.skip(1)
+						.zip(right_args.iter().skip(1))
+						.all(|(left, right)| signature_check.unify(*left, *right).is_ok())
+						&& signature_check.unify(left_return, right_return).is_ok()
+				} else {
+					false
+				};
+				if !same_signature {
+					return Err(InfoTypeError {
+						span: span.clone(),
+						error: TypeError::IncompatibleTypes {
+							expected: self.type_of(left_method),
+							got: self.type_of(right_method),
+						},
+					});
+				}
+				let mut args = left_args;
+				if let Some(receiver) = args.first_mut() {
+					*receiver = namespace_id;
+				}
+				let implementation = if args.is_empty() {
+					left_implementation
+				} else {
+					Implementation::Normal(union_method_dispatch(
+						left,
+						left_method,
+						right_method,
+						args.len(),
+					))
+				};
+				return Ok(self.type_store.add(Type::Concrete(ConcreteType::Function(
+					args,
+					left_return,
+					implementation,
+				))));
+			}
+			if let Type::Concrete(ConcreteType::Struct {
+				methods,
+				visibility,
+				..
+			}) = self.type_of(namespace_id)
+			{
+				let method = methods.get(n).ok_or_else(|| InfoTypeError {
+					span: span.clone(),
+					error: TypeError::UnknownType(n.clone()),
+				})?;
+				if !method.is_public && !self.can_access_private(&visibility.module_path) {
+					return Err(InfoTypeError {
+						span: span.clone(),
+						error: TypeError::PrivateMember(n.clone()),
+					});
+				}
+				let method_expr = method.expr.as_ref().ok_or_else(|| InfoTypeError {
+					span: span.clone(),
+					error: TypeError::UnknownType(n.clone()),
+				})?;
+				let method_parameter_count = method
+					.parameters
+					.saturating_sub(method.outer_generics.len());
+				if params.len() > method_parameter_count {
+					return Err(InfoTypeError {
+						span: span.clone(),
+						error: TypeError::IncorrectArgumentCount {
+							expected: method_parameter_count,
+							got: params.len(),
+						},
+					});
+				}
+				let mut method_generics = method.outer_generics.clone();
+				for index in 0..method_parameter_count {
+					method_generics.push(if let Some(Some(param)) = params.get(index) {
+						self.instantiate(param, generics)?
+					} else {
+						self.unification_var()
+					});
+				}
+				let previous_path =
+					std::mem::replace(&mut self.current_module_path, visibility.module_path);
+				let previous_namespace =
+					std::mem::replace(&mut self.current_namespace, method.declaration_namespace);
+				let previous_self_type =
+					std::mem::replace(&mut self.current_self_type, Some(method.receiver_type));
+				let previous_self_type_name =
+					std::mem::replace(&mut self.current_self_type_name, method.owner_name.clone());
+				let method_type = self.instantiate(method_expr, &method_generics);
+				self.current_module_path = previous_path;
+				self.current_namespace = previous_namespace;
+				self.current_self_type = previous_self_type;
+				self.current_self_type_name = previous_self_type_name;
+				let method_type = method_type?;
+				let (mut args, mut ret, implementation) = match self.type_of(method_type) {
+					Type::Concrete(ConcreteType::Function(args, ret, implementation)) => {
+						(args, ret, implementation)
+					}
+					other => {
+						return Err(InfoTypeError {
+							span: span.clone(),
+							error: TypeError::NotAFunction(other),
+						});
+					}
+				};
+				for arg in &mut args {
+					if *arg == method.receiver_type {
+						*arg = namespace_id;
+					}
+				}
+				if ret == method.receiver_type {
+					ret = namespace_id;
+				}
+				return Ok(self.type_store.add(Type::Concrete(ConcreteType::Function(
+					args,
+					ret,
+					implementation,
+				))));
+			}
+		}
+
 		let (template, declaration_path, declaration_namespace) =
 			if let Some(namespace_id) = namespace {
 				match self.subtype_members.get(&namespace_id) {
@@ -133,15 +291,9 @@ impl<'a> Instantiator<'a> {
 				}
 			} else {
 				let local_template = self.current_namespace.and_then(|namespace_id| {
-					self.subtype_members.get(&namespace_id).and_then(|module| {
-						module.templates.get(n).map(|template| {
-							(
-								Some(template.clone()),
-								module.path.clone(),
-								Some(namespace_id),
-							)
-						})
-					})
+					let module = self.subtype_members.get(&namespace_id)?;
+					let template = module.templates.get(n)?.clone();
+					Some((Some(template), module.path.clone(), Some(namespace_id)))
 				});
 				local_template.unwrap_or_else(|| {
 					(
@@ -198,9 +350,15 @@ impl<'a> Instantiator<'a> {
 		};
 		let previous_namespace =
 			std::mem::replace(&mut self.current_namespace, expression_namespace);
+		let previous_self_type = std::mem::replace(&mut self.current_self_type, None);
+		let struct_name = matches!(&template.expr.expr, TypeExpr::Struct(..)).then(|| n.clone());
+		let previous_self_type_name =
+			std::mem::replace(&mut self.current_self_type_name, struct_name);
 		let tid = self.instantiate(&template.expr, &template_params);
 		self.current_module_path = previous_path;
 		self.current_namespace = previous_namespace;
+		self.current_self_type = previous_self_type;
+		self.current_self_type_name = previous_self_type_name;
 		let tid = tid?;
 
 		Ok(tid)
@@ -212,9 +370,9 @@ impl<'a> Instantiator<'a> {
 
 	pub fn instantiate(
 		&mut self,
-		expr: &InfoTypeExpr<'a>,
+		expr: &InfoTypeExpr,
 		generics: &[TypeId],
-	) -> Result<TypeId, InfoTypeError<'a>> {
+	) -> Result<TypeId, InfoTypeError> {
 		if !self.ins_builtins {
 			for name in TYPE_NAMES {
 				self.ins_builtins = true;
@@ -222,7 +380,7 @@ impl<'a> Instantiator<'a> {
 					&InfoTypeExpr {
 						expr: TypeExpr::Name(name.to_string(), vec![]),
 						idx: Span {
-							file: Cow::Borrowed(file!().into()),
+							file: file!().to_string(),
 							index: 0,
 						},
 					},
@@ -258,22 +416,78 @@ impl<'a> Instantiator<'a> {
 				let b = self.instantiate(&b, generics)?;
 				self.type_store.add(Type::Union(a, b))
 			}
-			TypeExpr::Struct(fields) => {
+			TypeExpr::Struct(fields, methods) => {
 				let mut ins_fields = HashMap::new();
-				let mut private_fields = std::collections::HashSet::new();
 
 				for field in fields {
-					ins_fields.insert(field.0.clone(), self.instantiate(&field.1.typ, generics)?);
-					if !field.1.is_public {
-						private_fields.insert(field.0.clone());
-					}
+					ins_fields.insert(
+						field.0.clone(),
+						ConcreteStructField {
+							typ: self.instantiate(&field.1.typ, generics)?,
+							is_public: field.1.is_public,
+						},
+					);
 				}
+				let visibility = super::super::StructVisibility {
+					module_path: self.current_module_path.clone(),
+				};
+				let receiver_type = self.type_store.add(Type::Concrete(ConcreteType::Struct {
+					fields: ins_fields.clone(),
+					visibility: visibility.clone(),
+					methods: HashMap::new(),
+				}));
+				let declaration_namespace = self.current_namespace;
+				let previous_self_type =
+					std::mem::replace(&mut self.current_self_type, Some(receiver_type));
+				let owner_name = self.current_self_type_name.clone();
+				let method_types = methods
+					.iter()
+					.map(|(name, template)| {
+						let mut method_generics = generics.to_vec();
+						while method_generics.len() < template.parameters {
+							method_generics.push(self.unification_var());
+						}
+						let TypeExpr::Function(args, ret, _, _) = &template.expr.expr else {
+							return Err(InfoTypeError {
+								span: template.expr.idx.clone(),
+								error: TypeError::UnknownType(name.clone()),
+							});
+						};
+						let args = args
+							.iter()
+							.map(|arg| self.instantiate(arg, &method_generics))
+							.collect::<Result<Vec<_>, _>>()?;
+						let ret = self.instantiate(ret, &method_generics)?;
+						let typ = self.type_store.add(Type::Concrete(ConcreteType::Function(
+							args,
+							ret,
+							Implementation::Normal(Vec::new()),
+						)));
+						Ok((
+							name.clone(),
+							StructMethod {
+								typ,
+								receiver_type,
+								declaration_namespace,
+								owner_name: owner_name.clone(),
+								outer_generics: generics.to_vec(),
+								parameters: template.parameters,
+								is_public: template.is_public,
+								expr: Some(template.expr.clone()),
+								source_id: format!(
+									"{}:{}",
+									template.expr.idx.file, template.expr.idx.index
+								),
+							},
+						))
+					})
+					.collect::<Result<HashMap<_, _>, InfoTypeError>>();
+				self.current_self_type = previous_self_type;
+				let method_types = method_types?;
 				self.type_store.add(Type::Concrete(ConcreteType::Struct {
 					fields: ins_fields,
-					visibility: super::super::StructVisibility {
-						private_fields,
-						module_path: self.current_module_path.clone(),
-					},
+					visibility,
+					methods: method_types,
 				}))
 			}
 			TypeExpr::Array(element) => {
@@ -361,6 +575,13 @@ impl<'a> Instantiator<'a> {
 				self.type_store
 					.add(Type::Concrete(ConcreteType::Function(ins_args, ret, imp)))
 			}
+			TypeExpr::SelfType => self
+				.current_self_type
+				.or(self.current_namespace)
+				.ok_or_else(|| InfoTypeError {
+					span: expr.idx.clone(),
+					error: TypeError::NotAParent,
+				})?,
 		};
 
 		Ok(type_)

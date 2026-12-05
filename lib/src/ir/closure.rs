@@ -9,7 +9,7 @@ pub fn closure(
 	captures: Vec<BindingId>,
 	block: &mut usize,
 	store: Option<usize>,
-	context: &mut IRContext<'_, '_>,
+	context: &mut IRContext<'_>,
 ) {
 	if let Some(store) = store {
 		context.blocks[*block].statements.push(Statement {

@@ -5,12 +5,7 @@ use crate::tokeniser::Literal;
 use crate::typ::type_id;
 use crate::value::Value;
 
-pub fn literal<'a>(
-	lit: Literal,
-	function: &mut Vec<Block>,
-	block: &mut usize,
-	store: Option<usize>,
-) {
+pub fn literal(lit: Literal, function: &mut Vec<Block>, block: &mut usize, store: Option<usize>) {
 	if let Some(store) = store {
 		function[*block].statements.push(Statement {
 			store: Some(store),

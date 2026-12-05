@@ -9,15 +9,15 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub struct InfoTypeExpr<'a> {
-	pub expr: TypeExpr<'a>,
-	pub idx: Span<'a>,
+pub struct InfoTypeExpr {
+	pub expr: TypeExpr,
+	pub idx: Span,
 }
 
-pub fn parse_type<'a>(
-	tokens: &[InfoToken<'a>],
+pub fn parse_type(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<InfoTypeExpr<'a>, InfoParseError<'a>> {
+) -> Result<InfoTypeExpr, InfoParseError> {
 	let expr = if let Some(expr) = try_parse_union(tokens, generics)? {
 		expr
 	} else if let Some(expr) = try_parse_subtype(tokens, generics)? {
@@ -38,10 +38,10 @@ pub fn parse_type<'a>(
 	Ok(expr)
 }
 
-fn try_parse_array_type<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_array_type(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
 	let Some(InfoToken {
 		token: Token::Index(contents),
 		span,
@@ -60,10 +60,10 @@ fn try_parse_array_type<'a>(
 	}))
 }
 
-fn try_parse_name<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_name(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
 	let (name, span) = if let Some(InfoToken {
 		token: Token::Name(name),
 		span,
@@ -90,10 +90,10 @@ fn try_parse_name<'a>(
 	}
 }
 
-fn try_parse_generics<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_generics(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
 	let open_idx = if let Some(open_idx) = tokens.iter().position(|t| t.token == Token::LessThan) {
 		open_idx
 	} else {
@@ -157,10 +157,10 @@ fn try_parse_generics<'a>(
 	}))
 }
 
-fn try_parse_subtype<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_subtype(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
 	let (left, right, span) = if let Some((
 		idx,
 		InfoToken {
@@ -203,10 +203,10 @@ fn try_parse_subtype<'a>(
 	}))
 }
 
-fn try_parse_union<'a>(
-	tokens: &[InfoToken<'a>],
+fn try_parse_union(
+	tokens: &[InfoToken],
 	generics: &[String],
-) -> Result<Option<InfoTypeExpr<'a>>, InfoParseError<'a>> {
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
 	let union_idx = if let Some(union_idx) = tokens.iter().position(|t| t.token == Token::Union) {
 		union_idx
 	} else {

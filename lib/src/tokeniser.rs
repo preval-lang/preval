@@ -52,13 +52,13 @@ impl TryFrom<&str> for Keyword {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Token<'a> {
+pub enum Token {
 	Name(String),
 	Keyword(Keyword),
 	Literal(Literal),
-	Parens(Vec<InfoToken<'a>>),
-	Braces(Vec<InfoToken<'a>>),
-	Index(Vec<InfoToken<'a>>),
+	Parens(Vec<InfoToken>),
+	Braces(Vec<InfoToken>),
+	Index(Vec<InfoToken>),
 	Semicolon,
 	Colon,
 	Comma,
@@ -93,26 +93,26 @@ impl Literal {
 }
 
 #[derive(Clone)]
-pub struct InfoToken<'a> {
-	pub token: Token<'a>,
-	pub span: Span<'a>,
+pub struct InfoToken {
+	pub token: Token,
+	pub span: Span,
 }
 
-impl PartialEq for InfoToken<'_> {
+impl PartialEq for InfoToken {
 	fn eq(&self, other: &Self) -> bool {
 		self.token == other.token
 	}
 }
 
-impl Debug for InfoToken<'_> {
+impl Debug for InfoToken {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		Token::fmt(&self.token, f)
 	}
 }
 
 #[derive(Debug)]
-pub struct TokeniseErrorInfo<'a> {
-	pub idx: Span<'a>,
+pub struct TokeniseErrorInfo {
+	pub idx: Span,
 	pub error: TokeniseError,
 }
 
@@ -150,7 +150,7 @@ pub fn tokenise<'a>(
 	input: &str,
 	offset: usize,
 	file: Cow<'a, str>,
-) -> Result<Vec<InfoToken<'a>>, TokeniseErrorInfo<'a>> {
+) -> Result<Vec<InfoToken>, TokeniseErrorInfo> {
 	let mut out = Vec::new();
 
 	let mut i = 0;
@@ -166,7 +166,7 @@ pub fn tokenise<'a>(
 					token: Token::Dot,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -176,7 +176,7 @@ pub fn tokenise<'a>(
 					token: Token::InfixOp(InfixOp::Plus),
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -186,7 +186,7 @@ pub fn tokenise<'a>(
 					token: Token::InfixOp(InfixOp::Minus),
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -199,7 +199,7 @@ pub fn tokenise<'a>(
 						token: Token::Arrow,
 						span: Span {
 							index: offset + i,
-							file: file.clone(),
+							file: file.to_string(),
 						},
 					});
 				} else {
@@ -207,7 +207,7 @@ pub fn tokenise<'a>(
 						token: Token::Assignment,
 						span: Span {
 							index: offset + i,
-							file: file.clone(),
+							file: file.to_string(),
 						},
 					});
 				}
@@ -217,7 +217,7 @@ pub fn tokenise<'a>(
 					token: Token::Semicolon,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -235,7 +235,7 @@ pub fn tokenise<'a>(
 					token: Token::Comma,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -245,7 +245,7 @@ pub fn tokenise<'a>(
 					token: Token::Union,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -255,7 +255,7 @@ pub fn tokenise<'a>(
 					token: Token::LessThan,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -265,7 +265,7 @@ pub fn tokenise<'a>(
 					token: Token::GreaterThan,
 					span: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 				});
 				i += 1;
@@ -302,7 +302,7 @@ pub fn tokenise<'a>(
 				return Err(TokeniseErrorInfo {
 					idx: Span {
 						index: offset + i,
-						file: file.clone(),
+						file: file.to_string(),
 					},
 					error: TokeniseError::ExpectedToken(a),
 				});
@@ -318,9 +318,9 @@ fn double_token<'a>(
 	i: &mut usize,
 	offset: usize,
 	file: Cow<'a, str>,
-	single: Token<'a>,
-	double: Token<'a>,
-) -> Result<InfoToken<'a>, TokeniseErrorInfo<'a>> {
+	single: Token,
+	double: Token,
+) -> Result<InfoToken, TokeniseErrorInfo> {
 	let first = input.chars().nth(*i);
 	*i += 1;
 	Ok(InfoToken {
@@ -332,7 +332,7 @@ fn double_token<'a>(
 		},
 		span: Span {
 			index: offset + *i,
-			file: file.clone(),
+			file: file.to_string(),
 		},
 	})
 }
@@ -342,7 +342,7 @@ fn read_number<'a>(
 	i: &mut usize,
 	offset: usize,
 	file: Cow<'a, str>,
-) -> Result<InfoToken<'a>, TokeniseErrorInfo<'a>> {
+) -> Result<InfoToken, TokeniseErrorInfo> {
 	let start = *i;
 
 	let mut number = String::new();
@@ -353,7 +353,7 @@ fn read_number<'a>(
 			return Ok(InfoToken {
 				span: Span {
 					index: offset + start,
-					file: file.clone(),
+					file: file.to_string(),
 				},
 				token: if let Ok(num) = number.parse::<usize>() {
 					Token::Literal(Literal::Usize(num))
@@ -361,7 +361,7 @@ fn read_number<'a>(
 					return Err(TokeniseErrorInfo {
 						idx: Span {
 							index: offset + start,
-							file,
+							file: file.to_string(),
 						},
 						error: TokeniseError::ExpectedNumber(number),
 					});
@@ -373,7 +373,7 @@ fn read_number<'a>(
 	}
 }
 
-fn read_name<'a>(input: &str, i: &mut usize, offset: usize, file: Cow<'a, str>) -> InfoToken<'a> {
+fn read_name<'a>(input: &str, i: &mut usize, offset: usize, file: Cow<'a, str>) -> InfoToken {
 	let start = *i;
 
 	let mut name = String::new();
@@ -384,7 +384,7 @@ fn read_name<'a>(input: &str, i: &mut usize, offset: usize, file: Cow<'a, str>) 
 			return InfoToken {
 				span: Span {
 					index: offset + start,
-					file,
+					file: file.to_string(),
 				},
 				token: if let Ok(keyword) = Keyword::try_from(name.as_str()) {
 					Token::Keyword(keyword)
@@ -405,7 +405,7 @@ fn read_brackets<'a>(
 	open: char,
 	close: char,
 	file: Cow<'a, str>,
-) -> Result<(Span<'a>, Vec<InfoToken<'a>>), TokeniseErrorInfo<'a>> {
+) -> Result<(Span, Vec<InfoToken>), TokeniseErrorInfo> {
 	let start = *i;
 
 	let mut contents = String::new();
@@ -428,7 +428,7 @@ fn read_brackets<'a>(
 					return Ok((
 						Span {
 							index: offset + start,
-							file: file.clone(),
+							file: file.to_string(),
 						},
 						(tokenise(&contents, offset + start + 1, file)?),
 					));
@@ -443,7 +443,7 @@ fn read_brackets<'a>(
 				return Err(TokeniseErrorInfo {
 					idx: Span {
 						index: offset + start,
-						file,
+						file: file.to_string(),
 					},
 					error: TokeniseError::UnclosedParens,
 				});
@@ -458,7 +458,7 @@ fn read_string<'a>(
 	i: &mut usize,
 	offset: usize,
 	file: Cow<'a, str>,
-) -> Result<InfoToken<'a>, TokeniseErrorInfo<'a>> {
+) -> Result<InfoToken, TokeniseErrorInfo> {
 	// TODO: escape sequences
 
 	let start = *i;
@@ -475,7 +475,7 @@ fn read_string<'a>(
 				return Ok(InfoToken {
 					span: Span {
 						index: offset + start,
-						file,
+						file: file.to_string(),
 					},
 					token: Token::Literal(Literal::String(contents)),
 				});
@@ -486,7 +486,7 @@ fn read_string<'a>(
 			None => {
 				return Err(TokeniseErrorInfo {
 					idx: Span {
-						file,
+						file: file.to_string(),
 						index: offset + start,
 					},
 					error: TokeniseError::UnclosedQuotes,

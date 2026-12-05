@@ -23,7 +23,10 @@ fn evaluate_main(source: &str, args: HashMap<usize, Option<Value>>) -> RunResult
 		.instantiate(
 			&InfoTypeExpr {
 				expr: TypeExpr::Name("main".to_string(), Vec::new()),
-				idx: Span { file, index: 0 },
+				idx: Span {
+					file: file.to_string(),
+					index: 0,
+				},
 			},
 			&[],
 		)
