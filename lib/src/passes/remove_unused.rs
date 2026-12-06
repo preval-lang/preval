@@ -198,6 +198,13 @@ pub fn remove_unused(
 					}
 				}
 				Statement {
+					operation: Operation::Arithmetic { left, right, .. },
+					..
+				} => {
+					used_vars.insert(*left);
+					used_vars.insert(*right);
+				}
+				Statement {
 					store,
 					operation: Operation::Index(left, right),
 				} => {

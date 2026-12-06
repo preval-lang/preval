@@ -141,6 +141,7 @@ pub enum TypeExpr {
 		GenericImplementation,
 		Vec<String>,
 	),
+	FunctionType(Vec<InfoTypeExpr>, Box<InfoTypeExpr>),
 
 	Module(Module),
 }

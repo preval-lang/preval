@@ -18,7 +18,9 @@ pub fn parse_type(
 	tokens: &[InfoToken],
 	generics: &[String],
 ) -> Result<InfoTypeExpr, InfoParseError> {
-	let expr = if let Some(expr) = try_parse_union(tokens, generics)? {
+	let expr = if let Some(expr) = try_parse_function_type(tokens, generics)? {
+		expr
+	} else if let Some(expr) = try_parse_union(tokens, generics)? {
 		expr
 	} else if let Some(expr) = try_parse_subtype(tokens, generics)? {
 		expr
@@ -36,6 +38,47 @@ pub fn parse_type(
 	};
 
 	Ok(expr)
+}
+
+fn try_parse_function_type(
+	tokens: &[InfoToken],
+	generics: &[String],
+) -> Result<Option<InfoTypeExpr>, InfoParseError> {
+	let [InfoToken {
+		token: Token::Keyword(crate::tokeniser::Keyword::Fn),
+		span,
+	}, InfoToken {
+		token: Token::Parens(arguments),
+		span: _,
+	}, rest @ ..] = tokens
+	else {
+		return Ok(None);
+	};
+
+	let args = read_punctuated(arguments, Token::Comma)?
+		.iter()
+		.map(|argument| parse_type(argument, generics))
+		.collect::<Result<Vec<_>, _>>()?;
+	let return_type = if let Some([
+		InfoToken {
+			token: Token::Colon,
+			span: _,
+		},
+		return_type @ ..,
+	]) = rest.split_first()
+	{
+		parse_type(return_type, generics)?
+	} else {
+		InfoTypeExpr {
+			expr: TypeExpr::Tuple(Vec::new()),
+			idx: span.clone(),
+		}
+	};
+
+	Ok(Some(InfoTypeExpr {
+		expr: TypeExpr::FunctionType(args, Box::new(return_type)),
+		idx: span.clone(),
+	}))
 }
 
 fn try_parse_array_type(
@@ -222,4 +265,50 @@ fn try_parse_union(
 		expr: TypeExpr::Union(Box::new(left_expr), Box::new(right_expr)),
 		idx: tokens[union_idx].span.clone(),
 	}))
+}
+
+#[cfg(test)]
+mod tests {
+	use std::borrow::Cow;
+
+	use super::parse_type;
+	use crate::{tokeniser::tokenise, typ::TypeExpr};
+
+	#[test]
+	fn parses_function_type_arguments_and_return_type() {
+		let tokens = tokenise(
+			"fn(usize, T): String",
+			0,
+			Cow::Borrowed("function-type-test"),
+		)
+		.unwrap();
+		let generics = vec!["T".to_string()];
+		let parsed = parse_type(&tokens, &generics).unwrap();
+		let TypeExpr::FunctionType(arguments, return_type) = parsed.expr else {
+			panic!("expected function type");
+		};
+
+		assert_eq!(arguments.len(), 2);
+		assert!(matches!(
+			arguments[0].expr,
+			TypeExpr::Name(ref name, _) if name == "usize"
+		));
+		assert!(matches!(arguments[1].expr, TypeExpr::Parameter(0)));
+		assert!(matches!(
+			return_type.expr,
+			TypeExpr::Name(ref name, _) if name == "String"
+		));
+	}
+
+	#[test]
+	fn function_type_without_return_type_returns_empty_tuple() {
+		let tokens = tokenise("fn()", 0, Cow::Borrowed("function-type-test")).unwrap();
+		let parsed = parse_type(&tokens, &[]).unwrap();
+		let TypeExpr::FunctionType(arguments, return_type) = parsed.expr else {
+			panic!("expected function type");
+		};
+
+		assert!(arguments.is_empty());
+		assert!(matches!(return_type.expr, TypeExpr::Tuple(ref values) if values.is_empty()));
+	}
 }

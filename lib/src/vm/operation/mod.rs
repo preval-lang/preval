@@ -19,6 +19,9 @@ pub use initialize_struct::*;
 mod access;
 pub use access::*;
 
+mod arithmetic;
+pub use arithmetic::*;
+
 mod create_closure;
 pub use create_closure::*;
 

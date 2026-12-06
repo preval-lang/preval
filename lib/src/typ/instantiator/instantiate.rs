@@ -4,7 +4,7 @@ use crate::{
 	error::Span,
 	ir::{Block, IRContext, Terminal, to_ir, union_method_dispatch},
 	parser::{module::Module, typ::InfoTypeExpr},
-	passes::type_check_expr::{Scope, infer_expr_type},
+	passes::type_check_expr::{Scope, coerce_expression, infer_expr_type},
 };
 
 use super::super::{
@@ -48,6 +48,18 @@ macro_rules! type_ids {
 
 type_ids! {
 	usize => TypeExpr::Integer { size: IntegerSize::Size, signed: false },
+	i8 => TypeExpr::Integer { size: IntegerSize::Number(8), signed: true },
+	i16 => TypeExpr::Integer { size: IntegerSize::Number(16), signed: true },
+	i32 => TypeExpr::Integer { size: IntegerSize::Number(32), signed: true },
+	i64 => TypeExpr::Integer { size: IntegerSize::Number(64), signed: true },
+	u8 => TypeExpr::Integer { size: IntegerSize::Number(8), signed: false },
+	u16 => TypeExpr::Integer { size: IntegerSize::Number(16), signed: false },
+	u32 => TypeExpr::Integer { size: IntegerSize::Number(32), signed: false },
+	u64 => TypeExpr::Integer { size: IntegerSize::Number(64), signed: false },
+	isize => TypeExpr::Integer { size: IntegerSize::Size, signed: true },
+	f16 => TypeExpr::Float { size: 16 },
+	f32 => TypeExpr::Float { size: 32 },
+	f64 => TypeExpr::Float { size: 64 },
 	bool => TypeExpr::Bool,
 	empty_tuple => TypeExpr::Tuple(vec![]),
 	String => TypeExpr::String,
@@ -532,14 +544,14 @@ impl Instantiator {
 				let imp = match imp {
 					GenericImplementation::Native(native) => Implementation::Native(native.clone()),
 					GenericImplementation::Normal(body) => {
-						let body_type = infer_expr_type(
+						let mut body_type = infer_expr_type(
 							body.as_ref().clone(),
 							self,
 							&mut scope,
 							ret,
 							generics,
 						)?;
-						if let Err(error) = self.coerce(body_type.typ, ret) {
+						if let Err(error) = coerce_expression(&mut body_type, ret, self) {
 							return Err(InfoTypeError {
 								span: ret_e.idx.clone(),
 								error,
@@ -574,6 +586,18 @@ impl Instantiator {
 
 				self.type_store
 					.add(Type::Concrete(ConcreteType::Function(ins_args, ret, imp)))
+			}
+			TypeExpr::FunctionType(args, ret) => {
+				let args = args
+					.iter()
+					.map(|arg| self.instantiate(arg, generics))
+					.collect::<Result<Vec<_>, _>>()?;
+				let ret = self.instantiate(ret, generics)?;
+				self.type_store.add(Type::Concrete(ConcreteType::Function(
+					args,
+					ret,
+					Implementation::Normal(Vec::new()),
+				)))
 			}
 			TypeExpr::SelfType => self
 				.current_self_type

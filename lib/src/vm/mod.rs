@@ -9,8 +9,8 @@ use crate::{
 	typ::{ConcreteType, Implementation, Type, TypeId},
 	value::Value,
 	vm::operation::{
-		access, call, create_closure, guard_phi, index, initialize_array, initialize_struct, is,
-		load_local, phi,
+		access, arithmetic, call, create_closure, guard_phi, index, initialize_array,
+		initialize_struct, is, load_local, phi,
 	},
 };
 
@@ -191,6 +191,17 @@ pub fn evaluate_with_captures(
 					operation: Operation::Index(left, right),
 				} => {
 					index(left, right, store, &mut out, vars);
+				}
+				Statement {
+					store,
+					operation:
+						Operation::Arithmetic {
+							operator,
+							left,
+							right,
+						},
+				} => {
+					arithmetic(operator, left, right, store, &mut out, vars);
 				}
 				Statement {
 					store,

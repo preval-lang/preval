@@ -8,10 +8,12 @@ use crate::tokeniser::Literal;
 use crate::tokeniser::{InfoToken, Keyword, Token};
 use crate::typ::TypeExpr;
 
-#[derive(PartialEq, Debug, Clone)]
+#[derive(PartialEq, Debug, Clone, Copy)]
 pub enum InfixOp {
 	Plus,
 	Minus,
+	Multiply,
+	Divide,
 }
 
 impl InfixOp {
@@ -19,6 +21,8 @@ impl InfixOp {
 		match self {
 			Self::Plus => "plus",
 			Self::Minus => "minus",
+			Self::Multiply => "multiply",
+			Self::Divide => "divide",
 		}
 	}
 }
@@ -26,6 +30,7 @@ impl InfixOp {
 #[derive(Debug, Clone)]
 pub enum InfoExprKind {
 	Index(Box<InfoExpr>, Box<InfoExpr>),
+	Arithmetic(InfixOp, Box<InfoExpr>, Box<InfoExpr>),
 	Array(Vec<ArrayElement<InfoExpr>>),
 	Name(InfoTypeExpr),
 	Literal(Literal),
@@ -119,7 +124,12 @@ pub fn parse_expression(
 		return Ok(expr);
 	}
 
-	if let Some(expr) = try_parse_infix_op(tokens, generics, InfixOp::Plus)? {
+	if let Some(expr) = try_parse_infix_op(tokens, generics, &[InfixOp::Plus, InfixOp::Minus])? {
+		return Ok(expr);
+	}
+
+	if let Some(expr) = try_parse_infix_op(tokens, generics, &[InfixOp::Multiply, InfixOp::Divide])?
+	{
 		return Ok(expr);
 	}
 
@@ -288,16 +298,17 @@ fn try_parse_method_access(
 fn try_parse_infix_op(
 	tokens: &[InfoToken],
 	generics: &[String],
-	op: InfixOp,
+	ops: &[InfixOp],
 ) -> Result<Option<InfoExpr>, InfoParseError> {
-	let (op_index, _) = if let Some(a) = tokens
+	let Some((op_index, op)) = tokens
 		.iter()
 		.enumerate()
-		.find(|(_, tk)| tk.token == Token::InfixOp(op.clone()))
-	{
-		a
-	} else {
+		.rfind(|(_, token)| ops.iter().any(|op| token.token == Token::InfixOp(*op)))
+	else {
 		return Ok(None);
+	};
+	let Token::InfixOp(op) = op.token else {
+		unreachable!()
 	};
 
 	let left = parse_expression(&tokens[0..op_index], generics)?;
@@ -305,13 +316,7 @@ fn try_parse_infix_op(
 
 	Ok(Some(InfoExpr {
 		idx: tokens[op_index].span.clone(),
-		expr: InfoExprKind::Call(
-			Box::new(InfoExpr {
-				idx: tokens[op_index].span.clone(),
-				expr: InfoExprKind::MethodAccess(Box::new(left), op.function().to_string(), vec![]),
-			}),
-			vec![right],
-		),
+		expr: InfoExprKind::Arithmetic(op, Box::new(left), Box::new(right)),
 	}))
 }
 

@@ -77,6 +77,7 @@ pub enum Literal {
 	Bool(bool),
 	String(String),
 	Usize(usize),
+	Float(f64),
 }
 
 impl Literal {
@@ -88,6 +89,7 @@ impl Literal {
 				size: IntegerSize::Size,
 				signed: false,
 			},
+			Literal::Float(_) => ConcreteType::Float { size: 64 },
 		}
 	}
 }
@@ -184,6 +186,26 @@ pub fn tokenise<'a>(
 			Some('-') => {
 				out.push(InfoToken {
 					token: Token::InfixOp(InfixOp::Minus),
+					span: Span {
+						index: offset + i,
+						file: file.to_string(),
+					},
+				});
+				i += 1;
+			}
+			Some('*') => {
+				out.push(InfoToken {
+					token: Token::InfixOp(InfixOp::Multiply),
+					span: Span {
+						index: offset + i,
+						file: file.to_string(),
+					},
+				});
+				i += 1;
+			}
+			Some('/') => {
+				out.push(InfoToken {
+					token: Token::InfixOp(InfixOp::Divide),
 					span: Span {
 						index: offset + i,
 						file: file.to_string(),
@@ -346,17 +368,23 @@ fn read_number<'a>(
 	let start = *i;
 
 	let mut number = String::new();
+	let mut is_float = false;
 
 	loop {
 		let c = input.chars().nth(*i);
-		if c.is_none() || !(c.unwrap().is_numeric() || c.unwrap() == '_') {
+		if c.is_none() || !(c.unwrap().is_numeric() || c.unwrap() == '_' || c.unwrap() == '.') {
+			let literal = if is_float {
+				number.parse::<f64>().ok().map(Literal::Float)
+			} else {
+				number.parse::<usize>().ok().map(Literal::Usize)
+			};
 			return Ok(InfoToken {
 				span: Span {
 					index: offset + start,
 					file: file.to_string(),
 				},
-				token: if let Ok(num) = number.parse::<usize>() {
-					Token::Literal(Literal::Usize(num))
+				token: if let Some(literal) = literal {
+					Token::Literal(literal)
 				} else {
 					return Err(TokeniseErrorInfo {
 						idx: Span {
@@ -367,6 +395,33 @@ fn read_number<'a>(
 					});
 				},
 			});
+		}
+		if c == Some('.') {
+			if is_float
+				|| !input
+					.chars()
+					.nth(*i + 1)
+					.is_some_and(|next| next.is_numeric())
+			{
+				return Ok(InfoToken {
+					span: Span {
+						index: offset + start,
+						file: file.to_string(),
+					},
+					token: if let Ok(num) = number.parse::<usize>() {
+						Token::Literal(Literal::Usize(num))
+					} else {
+						return Err(TokeniseErrorInfo {
+							idx: Span {
+								index: offset + start,
+								file: file.to_string(),
+							},
+							error: TokeniseError::ExpectedNumber(number),
+						});
+					},
+				});
+			}
+			is_float = true;
 		}
 		number.push(c.unwrap());
 		*i += 1;

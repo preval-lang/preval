@@ -5,12 +5,15 @@ use std::{
 };
 
 use crate::{
-	ir::{Block, IRContext, Terminal, to_ir},
-	parser::{expression::InfoExpr, typ::InfoTypeExpr},
+	ir::{ArithmeticOperator, Block, IRContext, Terminal, to_ir},
+	parser::{
+		expression::{InfixOp, InfoExpr},
+		typ::InfoTypeExpr,
+	},
 	tokeniser::Literal,
 	typ::{
-		ConcreteType, Implementation, InfoTypeError, Instantiator, Type, TypeError, TypeExpr,
-		TypeId,
+		ConcreteType, Implementation, InfoTypeError, Instantiator, IntegerSize, Type, TypeError,
+		TypeExpr, TypeId,
 	},
 };
 
@@ -99,6 +102,11 @@ pub struct TypedExpr {
 #[derive(Debug, Clone)]
 pub enum TypedExprKind {
 	Index(Box<TypedExpr>, Box<TypedExpr>),
+	Arithmetic {
+		operator: ArithmeticOperator,
+		left: Box<TypedExpr>,
+		right: Box<TypedExpr>,
+	},
 	Array(Vec<ArrayElement<TypedExpr>>),
 	Name(TypeId),
 	Literal(Literal),
@@ -157,14 +165,14 @@ pub fn infer_expr_type(
 				arg_bindings.push(function_scope.insert(arg.0, typ));
 			}
 
-			let body_type = infer_expr_type(
+			let mut body_type = infer_expr_type(
 				body.as_ref().clone(),
 				ins,
 				&mut function_scope,
 				returns,
 				generics,
 			)?;
-			if let Err(error) = ins.coerce(body_type.typ, returns) {
+			if let Err(error) = coerce_expression(&mut body_type, returns, ins) {
 				return Err(InfoTypeError {
 					span: expr.idx.clone(),
 					error,
@@ -308,11 +316,7 @@ pub fn infer_expr_type(
 			let mut assignees = HashMap::new();
 
 			for (name, field) in fields {
-				let assignee = infer_expr_type(field, ins, scope, return_type, generics)?;
-
-				let assignee_type = assignee.typ;
-
-				assignees.insert(name.clone(), assignee);
+				let mut assignee = infer_expr_type(field, ins, scope, return_type, generics)?;
 
 				let slot = if let Some(slot) = struct_members.get(&name) {
 					slot.typ
@@ -322,12 +326,13 @@ pub fn infer_expr_type(
 						error: TypeError::UnknownField(name.clone()),
 					});
 				};
-				if let Err(error) = ins.coerce(assignee_type, slot) {
+				if let Err(error) = coerce_expression(&mut assignee, slot, ins) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
 						error,
 					});
 				}
+				assignees.insert(name.clone(), assignee);
 			}
 
 			Ok(TypedExpr {
@@ -339,7 +344,7 @@ pub fn infer_expr_type(
 			let element_type = ins.unification_var();
 			let mut typed_elements = Vec::with_capacity(elements.len());
 			for element in elements {
-				let (typed, spread) = match element {
+				let (mut typed, spread) = match element {
 					crate::parser::expression::ArrayElement::Value(expr) => (
 						infer_expr_type(expr, ins, scope, return_type, generics)?,
 						false,
@@ -362,7 +367,12 @@ pub fn infer_expr_type(
 				} else {
 					typed.typ
 				};
-				if let Err(error) = ins.coerce(member_type, element_type) {
+				let coerce_result = if spread {
+					ins.coerce(member_type, element_type)
+				} else {
+					coerce_expression(&mut typed, element_type, ins)
+				};
+				if let Err(error) = coerce_result {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
 						error,
@@ -501,9 +511,9 @@ pub fn infer_expr_type(
 			let mut typed_arg_exprs = Vec::new();
 
 			for i in 0..args.len() {
-				let arg_expr =
+				let mut arg_expr =
 					infer_expr_type(args_exprs[i].clone(), ins, scope, return_type, generics)?;
-				if let Err(error) = ins.coerce(arg_expr.typ, args[i]) {
+				if let Err(error) = coerce_expression(&mut arg_expr, args[i], ins) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
 						error,
@@ -585,13 +595,83 @@ pub fn infer_expr_type(
 				expr: TypedExprKind::Index(Box::new(left), Box::new(right)),
 			})
 		}
+		InfoExprKind::Arithmetic(operator, left, right) => {
+			let mut left = infer_expr_type(*left, ins, scope, return_type, generics)?;
+			let mut right = infer_expr_type(*right, ins, scope, return_type, generics)?;
+			let mut left_type = ins.type_of(left.typ);
+			let mut right_type = ins.type_of(right.typ);
+
+			if can_coerce_numeric_literal_to(&left, &right_type) {
+				if let Err(error) = coerce_expression(&mut left, right.typ, ins) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				left_type = ins.type_of(left.typ);
+			}
+			if can_coerce_numeric_literal_to(&right, &left_type) {
+				if let Err(error) = coerce_expression(&mut right, left.typ, ins) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				right_type = ins.type_of(right.typ);
+			}
+
+			let left_is_number = is_supported_number(&left_type);
+			let right_is_number = is_supported_number(&right_type);
+
+			if left_is_number || right_is_number {
+				if let Err(error) = ins.unify(left.typ, right.typ) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				if !left_is_number || !right_is_number {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error: TypeError::NotANumber(if !left_is_number {
+							left_type
+						} else {
+							right_type
+						}),
+					});
+				}
+				let operator = match operator {
+					InfixOp::Plus => ArithmeticOperator::Add,
+					InfixOp::Minus => ArithmeticOperator::Subtract,
+					InfixOp::Multiply => ArithmeticOperator::Multiply,
+					InfixOp::Divide => ArithmeticOperator::Divide,
+				};
+				return Ok(TypedExpr {
+					typ: left.typ,
+					expr: TypedExprKind::Arithmetic {
+						operator,
+						left: Box::new(left),
+						right: Box::new(right),
+					},
+				});
+			}
+
+			if matches!(operator, InfixOp::Plus | InfixOp::Minus) {
+				return infer_overloaded_arithmetic(operator, left, right, expr.idx, ins, generics);
+			}
+
+			Err(InfoTypeError {
+				span: expr.idx,
+				error: TypeError::NotANumber(left_type),
+			})
+		}
 		InfoExprKind::Let(name, annotation, value_expr) => {
 			let annotation = annotation
 				.map(|annotation| ins.instantiate(&annotation, generics))
 				.transpose()?;
-			let value_typed = infer_expr_type(*value_expr, ins, scope, return_type, generics)?;
+			let mut value_typed = infer_expr_type(*value_expr, ins, scope, return_type, generics)?;
 			let typ = if let Some(annotation) = annotation {
-				if let Err(error) = ins.coerce(value_typed.typ, annotation) {
+				if let Err(error) = coerce_expression(&mut value_typed, annotation, ins) {
 					return Err(InfoTypeError {
 						span: expr.idx.clone(),
 						error,
@@ -612,8 +692,14 @@ pub fn infer_expr_type(
 			})
 		}
 		InfoExprKind::Return(return_expr) => {
+			let has_value = return_expr.is_some();
 			let (expr_type, out) = if let Some(expr) = return_expr {
-				let return_expr_typed = infer_expr_type(*expr, ins, scope, return_type, generics)?;
+				let span = expr.idx.clone();
+				let mut return_expr_typed =
+					infer_expr_type(*expr, ins, scope, return_type, generics)?;
+				if let Err(error) = coerce_expression(&mut return_expr_typed, return_type, ins) {
+					return Err(InfoTypeError { span, error });
+				}
 				(
 					return_expr_typed.typ,
 					TypedExprKind::Return(Some(Box::new(return_expr_typed))),
@@ -626,11 +712,13 @@ pub fn infer_expr_type(
 				)
 			};
 
-			if let Err(error) = ins.coerce(expr_type, return_type) {
-				return Err(InfoTypeError {
-					span: expr.idx.clone(),
-					error,
-				});
+			if !has_value {
+				if let Err(error) = ins.coerce(expr_type, return_type) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
 			}
 
 			Ok(TypedExpr {
@@ -641,6 +729,141 @@ pub fn infer_expr_type(
 	}
 }
 
+fn is_supported_number(typ: &Type) -> bool {
+	match typ {
+		Type::Concrete(ConcreteType::Integer { size, .. }) => match size {
+			IntegerSize::Size => true,
+			IntegerSize::Number(8 | 16 | 32 | 64) => true,
+			IntegerSize::Number(_) => false,
+		},
+		Type::Concrete(ConcreteType::Float { size: 16 | 32 | 64 }) => true,
+		_ => false,
+	}
+}
+
+fn can_coerce_numeric_literal_to(expr: &TypedExpr, typ: &Type) -> bool {
+	match &expr.expr {
+		TypedExprKind::Literal(Literal::Usize(_)) => is_supported_number(typ),
+		TypedExprKind::Literal(Literal::Float(_)) => {
+			matches!(typ, Type::Concrete(ConcreteType::Float { .. }))
+		}
+		_ => false,
+	}
+}
+
+pub(crate) fn coerce_expression(
+	expr: &mut TypedExpr,
+	expected: TypeId,
+	ins: &mut Instantiator,
+) -> Result<(), TypeError> {
+	if let TypedExprKind::Literal(Literal::Usize(value)) = &expr.expr {
+		let expected_type = ins.type_of(expected);
+		if is_supported_number(&expected_type) {
+			if let Type::Concrete(ConcreteType::Integer { size, signed }) = &expected_type {
+				let bits = match size {
+					IntegerSize::Size => usize::BITS,
+					IntegerSize::Number(bits) => *bits as u32,
+				};
+				let max = if *signed {
+					(1u128 << (bits - 1)) - 1
+				} else {
+					(1u128 << bits) - 1
+				};
+				if *value as u128 > max {
+					return Err(TypeError::NumericLiteralOutOfRange(expected_type));
+				}
+			}
+			expr.typ = expected;
+			return Ok(());
+		}
+	}
+	if let TypedExprKind::Literal(Literal::Float(_)) = &expr.expr {
+		let expected_type = ins.type_of(expected);
+		if matches!(expected_type, Type::Concrete(ConcreteType::Float { .. })) {
+			expr.typ = expected;
+			return Ok(());
+		}
+	}
+
+	if let TypedExprKind::Block(statements, true) = &mut expr.expr {
+		if let Some(last) = statements.last_mut() {
+			coerce_expression(last, expected, ins)?;
+			expr.typ = last.typ;
+			return Ok(());
+		}
+	}
+
+	if is_numeric_literal_expression(expr)
+		&& is_supported_number(&ins.type_of(expected))
+		&& let TypedExprKind::Arithmetic { left, right, .. } = &mut expr.expr
+	{
+		coerce_expression(left, expected, ins)?;
+		coerce_expression(right, expected, ins)?;
+		expr.typ = expected;
+		return Ok(());
+	}
+
+	ins.coerce(expr.typ, expected)
+}
+
+fn is_numeric_literal_expression(expr: &TypedExpr) -> bool {
+	match &expr.expr {
+		TypedExprKind::Literal(Literal::Usize(_) | Literal::Float(_)) => true,
+		TypedExprKind::Arithmetic { left, right, .. } => {
+			is_numeric_literal_expression(left) && is_numeric_literal_expression(right)
+		}
+		_ => false,
+	}
+}
+
+fn infer_overloaded_arithmetic(
+	operator: InfixOp,
+	left: TypedExpr,
+	right: TypedExpr,
+	span: crate::error::Span,
+	ins: &mut Instantiator,
+	generics: &[TypeId],
+) -> Result<TypedExpr, InfoTypeError> {
+	let method_name = operator.function().to_string();
+	let method =
+		ins.instantiate_name(&method_name, &Vec::new(), &span, generics, Some(left.typ))?;
+	let (args, ret) = match ins.type_of(method) {
+		Type::Concrete(ConcreteType::Function(args, ret, _)) => (args, ret),
+		other => {
+			return Err(InfoTypeError {
+				span,
+				error: TypeError::NotAFunction(other),
+			});
+		}
+	};
+	if args.len() != 2 {
+		return Err(InfoTypeError {
+			span,
+			error: TypeError::IncorrectArgumentCount {
+				expected: args.len(),
+				got: 2,
+			},
+		});
+	}
+
+	for (actual, expected) in [left.typ, right.typ].into_iter().zip(args) {
+		if let Err(error) = ins.coerce(actual, expected) {
+			return Err(InfoTypeError { span, error });
+		}
+	}
+
+	Ok(TypedExpr {
+		typ: ret,
+		expr: TypedExprKind::Call(
+			Box::new(TypedExpr {
+				typ: method,
+				expr: TypedExprKind::Name(method),
+			}),
+			vec![left, right],
+		),
+	})
+}
+
 fn collect_referenced_bindings(expr: &TypedExpr, bindings: &mut HashSet<BindingId>) {
 	match &expr.expr {
 		TypedExprKind::Local(binding) | TypedExprKind::Is { binding, .. } => {
@@ -648,6 +871,10 @@ fn collect_referenced_bindings(expr: &TypedExpr, bindings: &mut HashSet<BindingI
 		}
 		TypedExprKind::Closure(captures) => bindings.extend(captures.iter().copied()),
 		TypedExprKind::Index(left, right) => {
+			collect_referenced_bindings(left, bindings);
+			collect_referenced_bindings(right, bindings);
+		}
+		TypedExprKind::Arithmetic { left, right, .. } => {
 			collect_referenced_bindings(left, bindings);
 			collect_referenced_bindings(right, bindings);
 		}

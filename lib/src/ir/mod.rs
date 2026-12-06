@@ -111,6 +111,14 @@ pub struct Statement {
 	pub operation: Operation,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub enum ArithmeticOperator {
+	Add,
+	Subtract,
+	Multiply,
+	Divide,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum Operation {
 	Call {
@@ -129,6 +137,11 @@ pub enum Operation {
 		var: usize,
 	},
 	Index(usize, usize),
+	Arithmetic {
+		operator: ArithmeticOperator,
+		left: usize,
+		right: usize,
+	},
 	Access(usize, String),
 	InitializeArray(TypeId, Vec<ArrayElement>),
 	InitializeStruct(TypeId, HashMap<String, usize>),

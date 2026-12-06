@@ -188,10 +188,10 @@ impl InferenceContext {
 				self.unify_inner(left, right, types)
 			}
 			(
-				ConcreteType::Function(left_args, left_ret, left_impl),
-				ConcreteType::Function(right_args, right_ret, right_impl),
+				ConcreteType::Function(left_args, left_ret, _),
+				ConcreteType::Function(right_args, right_ret, _),
 			) => {
-				if left_args.len() != right_args.len() || left_impl != right_impl {
+				if left_args.len() != right_args.len() {
 					return false;
 				}
 				let mut pairs = left_args.into_iter().zip(right_args).collect::<Vec<_>>();

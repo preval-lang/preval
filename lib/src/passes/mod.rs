@@ -6,3 +6,6 @@ mod closure_tests;
 
 #[cfg(test)]
 mod array_tests;
+
+#[cfg(test)]
+mod numeric_tests;

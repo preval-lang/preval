@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
 	ir::{
-		Block, access::access, array::array, closure::closure, guard::guard,
+		Block, Operation, Statement, access::access, array::array, closure::closure, guard::guard,
 		initialize_struct::initialize_struct, is::is, local::local,
 	},
 	passes::type_check_expr::{BindingId, TypedExpr, TypedExprKind},
@@ -36,8 +36,9 @@ pub fn to_ir(
 	tail: bool,
 	context: &mut IRContext<'_>,
 ) {
+	let typ = expr.typ;
 	match expr.expr {
-		TypedExprKind::Literal(lit) => literal(lit, context.blocks, block, store),
+		TypedExprKind::Literal(lit) => literal(lit, typ, context.blocks, block, store, context.ins),
 		TypedExprKind::Access(left, right) => access(left, right, block, store, context),
 		TypedExprKind::Let(binding, value_expr) => {
 			variable_declaration(binding, value_expr, block, store, context)
@@ -62,6 +63,24 @@ pub fn to_ir(
 			guard(dependency, body, block, store, tail, context)
 		}
 		TypedExprKind::Index(left, right) => index(left, right, block, store, context),
+		TypedExprKind::Arithmetic {
+			operator,
+			left,
+			right,
+		} => {
+			let left_var = context.var();
+			to_ir(block, *left, Some(left_var), false, context);
+			let right_var = context.var();
+			to_ir(block, *right, Some(right_var), false, context);
+			context.blocks[*block].statements.push(Statement {
+				store,
+				operation: Operation::Arithmetic {
+					operator,
+					left: left_var,
+					right: right_var,
+				},
+			});
+		}
 		TypedExprKind::Is { binding, typ } => is(binding, typ, block, store, context),
 		TypedExprKind::Local(binding) => local(binding, block, store, context),
 	}

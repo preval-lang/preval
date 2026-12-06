@@ -1,4 +1,12 @@
 fn main(compile_io: IO, io: IO) {
 	let console = std::io::Console::new(io);
-	console:print("Hello, World!");
+	times(5, [], fn() {console:print("hello")});
+}
+
+fn times<T>(n: usize, out: T[], f: fn(): T): T[] {
+	if n == 0 {
+		out
+	} else {
+		times(n-1, [...out, f()], f)
+	}
 }

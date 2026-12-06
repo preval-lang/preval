@@ -10,6 +10,8 @@ pub enum TypeError {
 	NotAStruct(Type),
 	NotAnArray(Type),
 	NotAFunction(Type),
+	NotANumber(Type),
+	NumericLiteralOutOfRange(Type),
 	IncorrectArgumentCount { expected: usize, got: usize },
 	IncorrectFieldCount { expected: usize, got: usize },
 	DuplicateName(String),
