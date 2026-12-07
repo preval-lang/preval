@@ -224,6 +224,15 @@ pub fn tokenise<'a>(
 							file: file.to_string(),
 						},
 					});
+				} else if input.chars().nth(i) == Some('=') {
+					i += 1;
+					out.push(InfoToken {
+						token: Token::InfixOp(InfixOp::Equal),
+						span: Span {
+							index: offset + i,
+							file: file.to_string(),
+						},
+					});
 				} else {
 					out.push(InfoToken {
 						token: Token::Assignment,

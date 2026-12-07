@@ -98,6 +98,9 @@ impl Instantiator {
 			subtype_members: HashMap::new(),
 			current_module_path: Vec::new(),
 			current_namespace: None,
+			active_functions: HashMap::new(),
+			defer_function_bodies: false,
+			deferred_function_generics: HashMap::new(),
 			current_self_type: None,
 			current_self_type_name: None,
 		}
@@ -338,20 +341,38 @@ impl Instantiator {
 		}
 
 		let mut template_params = Vec::new();
+		let mut active_params = Vec::new();
 
 		for param in params {
-			template_params.push(if let Some(param) = param {
-				self.instantiate(param, generics)?
+			if let Some(param) = param {
+				let param = self.instantiate(param, generics)?;
+				active_params.push(Some(self.inference.resolve(param, &self.type_store)));
+				template_params.push(param);
 			} else {
-				self.unification_var()
-			});
+				active_params.push(None);
+				template_params.push(self.unification_var());
+			}
 		}
 
 		while template_params.len() < template.parameters {
+			active_params.push(None);
 			template_params.push(self.unification_var());
 		}
 
-		let previous_path = std::mem::replace(&mut self.current_module_path, declaration_path);
+		let active_key = (
+			declaration_path.clone(),
+			declaration_namespace,
+			n.clone(),
+			active_params,
+		);
+		if !self.defer_function_bodies {
+			if let Some(active_function) = self.active_functions.get(&active_key) {
+				return Ok(*active_function);
+			}
+		}
+
+		let previous_path =
+			std::mem::replace(&mut self.current_module_path, declaration_path.clone());
 		let expression_namespace = if matches!(
 			&template.expr.expr,
 			TypeExpr::Name(..) | TypeExpr::Subtype(..)
@@ -366,14 +387,76 @@ impl Instantiator {
 		let struct_name = matches!(&template.expr.expr, TypeExpr::Struct(..)).then(|| n.clone());
 		let previous_self_type_name =
 			std::mem::replace(&mut self.current_self_type_name, struct_name);
-		let tid = self.instantiate(&template.expr, &template_params);
+		let instantiated = (|| {
+			let placeholder = if !self.defer_function_bodies
+				&& let TypeExpr::Function(args, ret, GenericImplementation::Normal(_), _) =
+					&template.expr.expr
+			{
+				let args = args
+					.iter()
+					.map(|arg| self.instantiate(arg, &template_params))
+					.collect::<Result<Vec<_>, _>>()?;
+				let ret = self.instantiate(ret, &template_params)?;
+				let placeholder = self
+					.type_store
+					.reserve(Type::Concrete(ConcreteType::Function(
+						args,
+						ret,
+						Implementation::Normal(Vec::new()),
+					)));
+				self.active_functions
+					.insert(active_key.clone(), placeholder);
+				Some(placeholder)
+			} else {
+				None
+			};
+			let tid = self.instantiate(&template.expr, &template_params);
+			if placeholder.is_some() {
+				self.active_functions.remove(&active_key);
+			}
+			let tid = tid?;
+			if let Some(placeholder) = placeholder {
+				let function_type = self.type_of(tid);
+				self.type_store.replace(placeholder, function_type);
+				Ok(placeholder)
+			} else {
+				Ok(tid)
+			}
+		})();
 		self.current_module_path = previous_path;
 		self.current_namespace = previous_namespace;
 		self.current_self_type = previous_self_type;
 		self.current_self_type_name = previous_self_type_name;
-		let tid = tid?;
+		let tid = instantiated?;
+		if self.defer_function_bodies && matches!(template.expr.expr, TypeExpr::Function(..)) {
+			self.deferred_function_generics.insert(tid, template_params);
+		}
 
 		Ok(tid)
+	}
+
+	pub fn instantiate_signature(
+		&mut self,
+		expr: &InfoTypeExpr,
+		generics: &[TypeId],
+	) -> Result<(TypeId, Vec<TypeId>), InfoTypeError> {
+		let previous_types = self
+			.deferred_function_generics
+			.keys()
+			.copied()
+			.collect::<Vec<_>>();
+		let previous = std::mem::replace(&mut self.defer_function_bodies, true);
+		let result = self.instantiate(expr, generics);
+		self.defer_function_bodies = previous;
+		let generic_params = result
+			.as_ref()
+			.ok()
+			.and_then(|typ| self.deferred_function_generics.remove(typ))
+			.unwrap_or_default();
+		self.deferred_function_generics
+			.retain(|typ, _| previous_types.contains(typ));
+		let typ = result?;
+		Ok((typ, generic_params))
 	}
 
 	pub fn unification_var(&mut self) -> TypeId {
@@ -543,6 +626,9 @@ impl Instantiator {
 
 				let imp = match imp {
 					GenericImplementation::Native(native) => Implementation::Native(native.clone()),
+					GenericImplementation::Normal(_) if self.defer_function_bodies => {
+						Implementation::Normal(Vec::new())
+					}
 					GenericImplementation::Normal(body) => {
 						let mut body_type = infer_expr_type(
 							body.as_ref().clone(),

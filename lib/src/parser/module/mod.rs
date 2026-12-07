@@ -359,6 +359,114 @@ mod tests {
 	}
 
 	#[test]
+	fn generic_functions_can_recurse_with_function_types() {
+		let module = parse_module(
+			"fn main() { times(5, [], fn() {}); } \
+			 fn times<T>(n: usize, out: T[], f: fn(): T): T[] { \
+			     if n == 0 { out } else { times(n - 1, [...out, f()], f) } \
+			 }",
+			Vec::new(),
+		);
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn recursive_generic_call_with_different_arguments_uses_its_own_type() {
+		let module = parse_module(
+			"fn main() { recurse<usize>(1, 0); } \
+			 fn recurse<T>(n: usize, value: T): usize { \
+			     if n == 0 { 0 } else { recurse<String>(0, \"different type\") } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn inferred_recursive_specializations_use_argument_types() {
+		let module = parse_module(
+			"fn main() { a<String>(2, \"outer\"); } \
+			 fn a<T>(n: usize, value: T): usize { \
+			     if n == 0 { 0 } else { \
+			         if n == 1 { a(0, \"text\") } else { a(1, 5) } \
+			     } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn inferred_generic_specializations_support_indirect_recursion() {
+		let module = parse_module(
+			"fn main() { a<String>(2, \"outer\"); } \
+			 fn a<T>(n: usize, value: T): usize { \
+			     if n == 0 { 0 } else { b(1, 5) } \
+			 } \
+			 fn b<T>(n: usize, value: T): usize { \
+			     if n == 0 { 0 } else { a(0, \"text\") } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn direct_recursion_can_change_multiple_inferred_generic_types() {
+		let module = parse_module(
+			"fn main() { rotate<String, bool>(1, \"text\", true); } \
+			 fn rotate<T, U>(n: usize, first: T, second: U): usize { \
+			     if n == 0 { 0 } else { rotate(0, second, first) } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn indirect_recursion_can_change_multiple_inferred_generic_types() {
+		let module = parse_module(
+			"fn main() { a<String, bool>(2, \"outer\", true); } \
+			 fn a<T, U>(n: usize, first: T, second: U): usize { \
+			     if n == 0 { 0 } else { b(1, true, \"middle\") } \
+			 } \
+			 fn b<T, U>(n: usize, first: T, second: U): usize { \
+			     if n == 0 { 0 } else { a(0, \"text\", true) } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
+	fn inferred_generic_specializations_accept_integer_payloads() {
+		let module = parse_module(
+			"fn main() { a<String, bool>(2, \"outer\", true); } \
+			 fn a<T, U>(n: usize, first: T, second: U): usize { \
+			     if n == 0 { 0 } else { b(1, 5, \"middle\") } \
+			 } \
+			 fn b<T, U>(n: usize, first: T, second: U): usize { \
+			     if n == 0 { 0 } else { a(0, false, 1) } \
+			 }",
+			Vec::new(),
+		);
+
+		let result = compile(module);
+		assert!(result.is_ok(), "{result:?}");
+	}
+
+	#[test]
 	fn private_items_are_accessible_from_descendant_directories() {
 		let mut root = Module {
 			templates: HashMap::new(),

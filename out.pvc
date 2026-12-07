@@ -4,19 +4,23 @@
             statements: [
                 (
                     store: Some(2),
-                    operation: LoadLiteral((Tuple([]), "()", 2)),
-                ),
-                (
-                    store: Some(5),
-                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(2),operation:LoadLocal(src:0)),(store:Some(1),operation:InitializeStruct(8,{\"io\":2}))],terminal:Return(1))],exported:false,generics:[],captures:[])", 15)),
-                ),
-                (
-                    store: Some(8),
-                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(4),operation:LoadLocal(src:0)),(store:Some(3),operation:Access(4,\"io\")),(store:Some(5),operation:LoadLocal(src:1)),(store:Some(6),operation:LoadFunction(7)),(store:None,operation:Call(function:Var(6),args:[3,5])),(store:Some(2),operation:LoadLiteral((Tuple([]),\"()\",2)))],terminal:Return(2))],exported:false,generics:[],captures:[])", 17)),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
                 ),
                 (
                     store: Some(7),
-                    operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
+                    operation: LoadLiteral((Array, "(elements:[])", 72)),
+                ),
+                (
+                    store: Some(5),
+                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(2),operation:LoadLocal(src:0)),(store:Some(1),operation:InitializeStruct(19,{\"io\":2}))],terminal:Return(1))],exported:false,generics:[],captures:[])", 46)),
+                ),
+                (
+                    store: Some(9),
+                    operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "5", 0)),
                 ),
                 (
                     store: Some(4),
@@ -39,7 +43,7 @@
                                         ),
                                         (
                                             store: Some(1),
-                                            operation: InitializeStruct(8, {
+                                            operation: InitializeStruct(19, {
                                                 "io": 2,
                                             }),
                                         ),
@@ -57,9 +61,12 @@
                     ),
                 ),
                 (
-                    store: Some(6),
-                    operation: LoadLocal(
-                        src: 3,
+                    store: Some(8),
+                    operation: CreateClosure(
+                        function_type: 74,
+                        captures: [
+                            3,
+                        ],
                     ),
                 ),
                 (
@@ -71,38 +78,513 @@
                                     statements: [
                                         (
                                             store: Some(6),
-                                            operation: LoadLiteral((NativeFunction, "(lib_name:\"print\",func_name:\"print\")", 7)),
+                                            operation: LoadLiteral((USize, "0", 0)),
                                         ),
                                         (
                                             store: Some(5),
-                                            operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
-                                        ),
-                                        (
-                                            store: Some(2),
-                                            operation: LoadLiteral((Tuple([]), "()", 2)),
+                                            operation: LoadLiteral((USize, "5", 0)),
                                         ),
                                         (
                                             store: Some(4),
+                                            operation: LoadLiteral((Bool, "false", 13)),
+                                        ),
+                                    ],
+                                    terminal: Jump(2),
+                                ),
+                                (
+                                    statements: [],
+                                    terminal: Jump(99999),
+                                ),
+                                (
+                                    statements: [
+                                        (
+                                            store: Some(17),
+                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                                        ),
+                                        (
+                                            store: Some(9),
+                                            operation: LoadLiteral((USize, "4", 0)),
+                                        ),
+                                        (
+                                            store: Some(10),
+                                            operation: LoadLiteral((USize, "5", 0)),
+                                        ),
+                                        (
+                                            store: Some(11),
+                                            operation: LoadLiteral((USize, "1", 0)),
+                                        ),
+                                        (
+                                            store: Some(13),
+                                            operation: LoadLiteral((Array, "(elements:[])", 72)),
+                                        ),
+                                        (
+                                            store: Some(15),
                                             operation: LoadLocal(
-                                                src: 0,
+                                                src: 2,
                                             ),
                                         ),
                                         (
-                                            store: Some(3),
-                                            operation: Access(4, "io"),
+                                            store: Some(14),
+                                            operation: Call(
+                                                function: Var(15),
+                                                args: [],
+                                            ),
                                         ),
                                         (
-                                            store: None,
-                                            operation: Call(
-                                                function: Var(6),
-                                                args: [
-                                                    3,
-                                                    5,
-                                                ],
+                                            store: Some(12),
+                                            operation: InitializeArray(81, [
+                                                Spread(13),
+                                                Value(14),
+                                            ]),
+                                        ),
+                                        (
+                                            store: Some(16),
+                                            operation: LoadLocal(
+                                                src: 2,
                                             ),
                                         ),
                                     ],
-                                    terminal: Return(2),
+                                    terminal: TailCall(
+                                        function: Partial((
+                                            blocks: [
+                                                (
+                                                    statements: [
+                                                        (
+                                                            store: Some(6),
+                                                            operation: LoadLiteral((USize, "0", 0)),
+                                                        ),
+                                                        (
+                                                            store: Some(4),
+                                                            operation: LoadLiteral((Bool, "false", 13)),
+                                                        ),
+                                                        (
+                                                            store: Some(5),
+                                                            operation: LoadLiteral((USize, "4", 0)),
+                                                        ),
+                                                    ],
+                                                    terminal: Jump(2),
+                                                ),
+                                                (
+                                                    statements: [
+                                                        (
+                                                            store: Some(7),
+                                                            operation: LoadLocal(
+                                                                src: 1,
+                                                            ),
+                                                        ),
+                                                    ],
+                                                    terminal: Jump(3),
+                                                ),
+                                                (
+                                                    statements: [
+                                                        (
+                                                            store: Some(11),
+                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                        ),
+                                                        (
+                                                            store: Some(10),
+                                                            operation: LoadLiteral((USize, "4", 0)),
+                                                        ),
+                                                        (
+                                                            store: Some(9),
+                                                            operation: LoadLiteral((USize, "3", 0)),
+                                                        ),
+                                                        (
+                                                            store: Some(17),
+                                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                                                        ),
+                                                        (
+                                                            store: Some(13),
+                                                            operation: LoadLocal(
+                                                                src: 1,
+                                                            ),
+                                                        ),
+                                                        (
+                                                            store: Some(15),
+                                                            operation: LoadLocal(
+                                                                src: 2,
+                                                            ),
+                                                        ),
+                                                        (
+                                                            store: Some(14),
+                                                            operation: Call(
+                                                                function: Var(15),
+                                                                args: [],
+                                                            ),
+                                                        ),
+                                                        (
+                                                            store: Some(12),
+                                                            operation: InitializeArray(81, [
+                                                                Spread(13),
+                                                                Value(14),
+                                                            ]),
+                                                        ),
+                                                        (
+                                                            store: Some(16),
+                                                            operation: LoadLocal(
+                                                                src: 2,
+                                                            ),
+                                                        ),
+                                                    ],
+                                                    terminal: TailCall(
+                                                        function: Partial((
+                                                            blocks: [
+                                                                (
+                                                                    statements: [
+                                                                        (
+                                                                            store: Some(5),
+                                                                            operation: LoadLiteral((USize, "3", 0)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(6),
+                                                                            operation: LoadLiteral((USize, "0", 0)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(4),
+                                                                            operation: LoadLiteral((Bool, "false", 13)),
+                                                                        ),
+                                                                    ],
+                                                                    terminal: Jump(2),
+                                                                ),
+                                                                (
+                                                                    statements: [
+                                                                        (
+                                                                            store: Some(7),
+                                                                            operation: LoadLocal(
+                                                                                src: 1,
+                                                                            ),
+                                                                        ),
+                                                                    ],
+                                                                    terminal: Jump(3),
+                                                                ),
+                                                                (
+                                                                    statements: [
+                                                                        (
+                                                                            store: Some(11),
+                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(17),
+                                                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(10),
+                                                                            operation: LoadLiteral((USize, "3", 0)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(9),
+                                                                            operation: LoadLiteral((USize, "2", 0)),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(13),
+                                                                            operation: LoadLocal(
+                                                                                src: 1,
+                                                                            ),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(15),
+                                                                            operation: LoadLocal(
+                                                                                src: 2,
+                                                                            ),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(14),
+                                                                            operation: Call(
+                                                                                function: Var(15),
+                                                                                args: [],
+                                                                            ),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(12),
+                                                                            operation: InitializeArray(81, [
+                                                                                Spread(13),
+                                                                                Value(14),
+                                                                            ]),
+                                                                        ),
+                                                                        (
+                                                                            store: Some(16),
+                                                                            operation: LoadLocal(
+                                                                                src: 2,
+                                                                            ),
+                                                                        ),
+                                                                    ],
+                                                                    terminal: TailCall(
+                                                                        function: Partial((
+                                                                            blocks: [
+                                                                                (
+                                                                                    statements: [
+                                                                                        (
+                                                                                            store: Some(5),
+                                                                                            operation: LoadLiteral((USize, "2", 0)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(6),
+                                                                                            operation: LoadLiteral((USize, "0", 0)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(4),
+                                                                                            operation: LoadLiteral((Bool, "false", 13)),
+                                                                                        ),
+                                                                                    ],
+                                                                                    terminal: Jump(2),
+                                                                                ),
+                                                                                (
+                                                                                    statements: [
+                                                                                        (
+                                                                                            store: Some(7),
+                                                                                            operation: LoadLocal(
+                                                                                                src: 1,
+                                                                                            ),
+                                                                                        ),
+                                                                                    ],
+                                                                                    terminal: Jump(3),
+                                                                                ),
+                                                                                (
+                                                                                    statements: [
+                                                                                        (
+                                                                                            store: Some(9),
+                                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(17),
+                                                                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(10),
+                                                                                            operation: LoadLiteral((USize, "2", 0)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(11),
+                                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(13),
+                                                                                            operation: LoadLocal(
+                                                                                                src: 1,
+                                                                                            ),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(15),
+                                                                                            operation: LoadLocal(
+                                                                                                src: 2,
+                                                                                            ),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(14),
+                                                                                            operation: Call(
+                                                                                                function: Var(15),
+                                                                                                args: [],
+                                                                                            ),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(12),
+                                                                                            operation: InitializeArray(81, [
+                                                                                                Spread(13),
+                                                                                                Value(14),
+                                                                                            ]),
+                                                                                        ),
+                                                                                        (
+                                                                                            store: Some(16),
+                                                                                            operation: LoadLocal(
+                                                                                                src: 2,
+                                                                                            ),
+                                                                                        ),
+                                                                                    ],
+                                                                                    terminal: TailCall(
+                                                                                        function: Partial((
+                                                                                            blocks: [
+                                                                                                (
+                                                                                                    statements: [
+                                                                                                        (
+                                                                                                            store: Some(4),
+                                                                                                            operation: LoadLiteral((Bool, "false", 13)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(6),
+                                                                                                            operation: LoadLiteral((USize, "0", 0)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(5),
+                                                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                                                        ),
+                                                                                                    ],
+                                                                                                    terminal: Jump(2),
+                                                                                                ),
+                                                                                                (
+                                                                                                    statements: [
+                                                                                                        (
+                                                                                                            store: Some(7),
+                                                                                                            operation: LoadLocal(
+                                                                                                                src: 1,
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                    ],
+                                                                                                    terminal: Jump(3),
+                                                                                                ),
+                                                                                                (
+                                                                                                    statements: [
+                                                                                                        (
+                                                                                                            store: Some(9),
+                                                                                                            operation: LoadLiteral((USize, "0", 0)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(11),
+                                                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(10),
+                                                                                                            operation: LoadLiteral((USize, "1", 0)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(17),
+                                                                                                            operation: LoadLiteral((Function, "(ir:[(statements:[(store:Some(5),operation:LoadLocal(src:0)),(store:Some(6),operation:LoadLiteral((USize,\"0\",0))),(store:Some(4),operation:Arithmetic(operator:Equal,left:5,right:6))],terminal:CondJump(cond:4,then:1,els:2)),(statements:[(store:Some(7),operation:LoadLocal(src:1))],terminal:Jump(3)),(statements:[(store:Some(10),operation:LoadLocal(src:0)),(store:Some(11),operation:LoadLiteral((USize,\"1\",0))),(store:Some(9),operation:Arithmetic(operator:Subtract,left:10,right:11)),(store:Some(13),operation:LoadLocal(src:1)),(store:Some(15),operation:LoadLocal(src:2)),(store:Some(14),operation:Call(function:Var(15),args:[])),(store:Some(12),operation:InitializeArray(81,[Spread(13),Value(14)])),(store:Some(16),operation:LoadLocal(src:2)),(store:Some(17),operation:LoadFunction(75))],terminal:TailCall(function:Var(17),args:[9,12,16])),(statements:[(store:Some(3),operation:Phi(block_to_var:{1:7,2:8}))],terminal:Return(3))],exported:false,generics:[],captures:[])", 75)),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(13),
+                                                                                                            operation: LoadLocal(
+                                                                                                                src: 1,
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(15),
+                                                                                                            operation: LoadLocal(
+                                                                                                                src: 2,
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(14),
+                                                                                                            operation: Call(
+                                                                                                                function: Var(15),
+                                                                                                                args: [],
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(12),
+                                                                                                            operation: InitializeArray(81, [
+                                                                                                                Spread(13),
+                                                                                                                Value(14),
+                                                                                                            ]),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(16),
+                                                                                                            operation: LoadLocal(
+                                                                                                                src: 2,
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                        (
+                                                                                                            store: Some(90000),
+                                                                                                            operation: LoadLiteral((Array, "(elements:[None,None,None,None,None])", 81)),
+                                                                                                        ),
+                                                                                                    ],
+                                                                                                    terminal: Return(90000),
+                                                                                                ),
+                                                                                                (
+                                                                                                    statements: [
+                                                                                                        (
+                                                                                                            store: Some(3),
+                                                                                                            operation: Phi(
+                                                                                                                block_to_var: {
+                                                                                                                    1: 7,
+                                                                                                                    2: 8,
+                                                                                                                },
+                                                                                                            ),
+                                                                                                        ),
+                                                                                                    ],
+                                                                                                    terminal: Return(3),
+                                                                                                ),
+                                                                                            ],
+                                                                                            start_block: 0,
+                                                                                            generics: [],
+                                                                                            captures: [],
+                                                                                        )),
+                                                                                        args: [
+                                                                                            9,
+                                                                                            12,
+                                                                                            16,
+                                                                                        ],
+                                                                                    ),
+                                                                                ),
+                                                                                (
+                                                                                    statements: [
+                                                                                        (
+                                                                                            store: Some(3),
+                                                                                            operation: Phi(
+                                                                                                block_to_var: {
+                                                                                                    1: 7,
+                                                                                                    2: 8,
+                                                                                                },
+                                                                                            ),
+                                                                                        ),
+                                                                                    ],
+                                                                                    terminal: Return(3),
+                                                                                ),
+                                                                            ],
+                                                                            start_block: 0,
+                                                                            generics: [],
+                                                                            captures: [],
+                                                                        )),
+                                                                        args: [
+                                                                            9,
+                                                                            12,
+                                                                            16,
+                                                                        ],
+                                                                    ),
+                                                                ),
+                                                                (
+                                                                    statements: [
+                                                                        (
+                                                                            store: Some(3),
+                                                                            operation: Phi(
+                                                                                block_to_var: {
+                                                                                    1: 7,
+                                                                                    2: 8,
+                                                                                },
+                                                                            ),
+                                                                        ),
+                                                                    ],
+                                                                    terminal: Return(3),
+                                                                ),
+                                                            ],
+                                                            start_block: 0,
+                                                            generics: [],
+                                                            captures: [],
+                                                        )),
+                                                        args: [
+                                                            9,
+                                                            12,
+                                                            16,
+                                                        ],
+                                                    ),
+                                                ),
+                                                (
+                                                    statements: [
+                                                        (
+                                                            store: Some(3),
+                                                            operation: Phi(
+                                                                block_to_var: {
+                                                                    1: 7,
+                                                                    2: 8,
+                                                                },
+                                                            ),
+                                                        ),
+                                                    ],
+                                                    terminal: Return(3),
+                                                ),
+                                            ],
+                                            start_block: 0,
+                                            generics: [],
+                                            captures: [],
+                                        )),
+                                        args: [
+                                            9,
+                                            12,
+                                            16,
+                                        ],
+                                    ),
+                                ),
+                                (
+                                    statements: [],
+                                    terminal: Jump(99999),
                                 ),
                             ],
                             start_block: 0,
@@ -112,6 +594,7 @@
                         args: [
                             6,
                             7,
+                            8,
                         ],
                     ),
                 ),
@@ -127,6 +610,51 @@
         size: Size,
         signed: false,
     )),
+    Concrete(Integer(
+        size: Number(8),
+        signed: true,
+    )),
+    Concrete(Integer(
+        size: Number(16),
+        signed: true,
+    )),
+    Concrete(Integer(
+        size: Number(32),
+        signed: true,
+    )),
+    Concrete(Integer(
+        size: Number(64),
+        signed: true,
+    )),
+    Concrete(Integer(
+        size: Number(8),
+        signed: false,
+    )),
+    Concrete(Integer(
+        size: Number(16),
+        signed: false,
+    )),
+    Concrete(Integer(
+        size: Number(32),
+        signed: false,
+    )),
+    Concrete(Integer(
+        size: Number(64),
+        signed: false,
+    )),
+    Concrete(Integer(
+        size: Size,
+        signed: true,
+    )),
+    Concrete(Float(
+        size: 16,
+    )),
+    Concrete(Float(
+        size: 32,
+    )),
+    Concrete(Float(
+        size: 64,
+    )),
     Concrete(Bool),
     Concrete(Tuple([])),
     Concrete(String),
@@ -138,17 +666,10 @@
         "std",
         "io",
     ])),
-    Concrete(Function([
-        4,
-        3,
-    ], 2, Native((
-        lib_name: "print",
-        func_name: "print",
-    )))),
     Concrete(Struct(
         fields: {
             "io": (
-                typ: 4,
+                typ: 16,
                 is_public: false,
             ),
         },
@@ -161,16 +682,16 @@
         methods: {},
     )),
     Concrete(Function([
-        8,
-        3,
-    ], 2, Normal([]))),
+        19,
+        15,
+    ], 14, Normal([]))),
     Concrete(Function([
-        4,
-    ], 8, Normal([]))),
+        16,
+    ], 19, Normal([]))),
     Concrete(Struct(
         fields: {
             "io": (
-                typ: 4,
+                typ: 16,
                 is_public: false,
             ),
         },
@@ -181,35 +702,35 @@
             ],
         ),
         methods: {
-            "new": (
-                typ: 10,
-                receiver_type: 8,
-                declaration_namespace: Some(6),
-                owner_name: Some("Console"),
-                outer_generics: [],
-                parameters: 0,
-                is_public: true,
-                source_id: "project/std/io/console.pv:148",
-            ),
             "print": (
-                typ: 9,
-                receiver_type: 8,
-                declaration_namespace: Some(6),
+                typ: 20,
+                receiver_type: 19,
+                declaration_namespace: Some(18),
                 owner_name: Some("Console"),
                 outer_generics: [],
                 parameters: 0,
                 is_public: true,
                 source_id: "project/std/io/console.pv:66",
             ),
+            "new": (
+                typ: 21,
+                receiver_type: 19,
+                declaration_namespace: Some(18),
+                owner_name: Some("Console"),
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:148",
+            ),
         },
     )),
     Concrete(Function([
-        4,
-    ], 11, Normal([]))),
+        16,
+    ], 22, Normal([]))),
     Concrete(Struct(
         fields: {
             "io": (
-                typ: 4,
+                typ: 16,
                 is_public: false,
             ),
         },
@@ -220,31 +741,434 @@
             ],
         ),
         methods: {
-            "new": (
-                typ: 12,
-                receiver_type: 8,
-                declaration_namespace: Some(6),
-                owner_name: None,
-                outer_generics: [],
-                parameters: 0,
-                is_public: true,
-                source_id: "project/std/io/console.pv:148",
-            ),
             "print": (
-                typ: 9,
-                receiver_type: 8,
-                declaration_namespace: Some(6),
+                typ: 20,
+                receiver_type: 19,
+                declaration_namespace: Some(18),
                 owner_name: None,
                 outer_generics: [],
                 parameters: 0,
                 is_public: true,
                 source_id: "project/std/io/console.pv:66",
             ),
+            "new": (
+                typ: 23,
+                receiver_type: 19,
+                declaration_namespace: Some(18),
+                owner_name: None,
+                outer_generics: [],
+                parameters: 0,
+                is_public: true,
+                source_id: "project/std/io/console.pv:148",
+            ),
         },
     )),
     Concrete(Function([
-        4,
-    ], 8, Normal([
+        16,
+        15,
+    ], 14, Native((
+        lib_name: "print",
+        func_name: "print",
+    )))),
+    Placeholder(0),
+    Concrete(Array(26)),
+    Concrete(Function([], 26, Normal([]))),
+    Placeholder(0),
+    Concrete(Array(29)),
+    Concrete(Function([], 29, Normal([]))),
+    Concrete(Function([
+        0,
+        30,
+        31,
+    ], 30, Normal([]))),
+    Placeholder(0),
+    Concrete(Array(33)),
+    Concrete(Function([
+        0,
+        30,
+        31,
+    ], 30, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(41, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(35),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Placeholder(0),
+    Concrete(Array(36)),
+    Concrete(Function([], 36, Normal([]))),
+    Concrete(Function([
+        0,
+        37,
+        38,
+    ], 37, Normal([]))),
+    Placeholder(0),
+    Concrete(Array(40)),
+    Concrete(Function([
+        0,
+        30,
+        31,
+    ], 30, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(41, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(35),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Union(27, 30),
+    Concrete(Function([
+        0,
+        27,
+        28,
+    ], 27, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(34, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(35),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Concrete(Function([
+        16,
+    ], 19, Normal([
         (
             statements: [
                 (
@@ -255,7 +1179,7 @@
                 ),
                 (
                     store: Some(1),
-                    operation: InitializeStruct(8, {
+                    operation: InitializeStruct(19, {
                         "io": 2,
                     }),
                 ),
@@ -264,8 +1188,8 @@
         ),
     ]))),
     Concrete(Function([
-        4,
-    ], 11, Normal([
+        16,
+    ], 22, Normal([
         (
             statements: [
                 (
@@ -276,7 +1200,7 @@
                 ),
                 (
                     store: Some(1),
-                    operation: InitializeStruct(8, {
+                    operation: InitializeStruct(19, {
                         "io": 2,
                     }),
                 ),
@@ -284,10 +1208,21 @@
             terminal: Return(1),
         ),
     ]))),
+    Concrete(Tuple([])),
+    Concrete(Array(47)),
+    Concrete(Function([], 47, Normal([]))),
     Concrete(Function([
-        8,
-        3,
-    ], 2, Normal([
+        0,
+        48,
+        49,
+    ], 48, Normal([]))),
+    Concrete(Tuple([])),
+    Concrete(Array(51)),
+    Concrete(Tuple([])),
+    Concrete(Function([
+        19,
+        15,
+    ], 14, Normal([
         (
             statements: [
                 (
@@ -308,7 +1243,7 @@
                 ),
                 (
                     store: Some(6),
-                    operation: LoadFunction(7),
+                    operation: LoadFunction(25),
                 ),
                 (
                     store: None,
@@ -322,16 +1257,16 @@
                 ),
                 (
                     store: Some(2),
-                    operation: LoadLiteral((Tuple([]), "()", 2)),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
                 ),
             ],
             terminal: Return(2),
         ),
     ]))),
     Concrete(Function([
-        11,
-        3,
-    ], 2, Normal([
+        22,
+        15,
+    ], 14, Normal([
         (
             statements: [
                 (
@@ -352,7 +1287,7 @@
                 ),
                 (
                     store: Some(6),
-                    operation: LoadFunction(7),
+                    operation: LoadFunction(25),
                 ),
                 (
                     store: None,
@@ -366,16 +1301,301 @@
                 ),
                 (
                     store: Some(2),
-                    operation: LoadLiteral((Tuple([]), "()", 2)),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
                 ),
             ],
             terminal: Return(2),
         ),
     ]))),
+    Concrete(Function([], 53, Normal([
+        (
+            statements: [
+                (
+                    store: Some(2),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(3),
+                    operation: LoadLiteral((String, "\"hello\"", 15)),
+                ),
+                (
+                    store: Some(4),
+                    operation: LoadFunction(55),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(4),
+                args: [
+                    2,
+                    3,
+                ],
+            ),
+        ),
+    ]))),
     Concrete(Function([
-        4,
-        4,
-    ], 2, Normal([
+        0,
+        48,
+        49,
+    ], 48, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(63, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(57),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Concrete(Tuple([])),
+    Concrete(Array(58)),
+    Concrete(Function([], 58, Normal([]))),
+    Concrete(Function([
+        0,
+        59,
+        60,
+    ], 59, Normal([]))),
+    Concrete(Tuple([])),
+    Concrete(Array(62)),
+    Concrete(Function([
+        0,
+        48,
+        49,
+    ], 48, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(63, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(57),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Concrete(Function([
+        16,
+        16,
+    ], 14, Normal([
         (
             statements: [
                 (
@@ -386,7 +1606,7 @@
                 ),
                 (
                     store: Some(5),
-                    operation: LoadFunction(15),
+                    operation: LoadFunction(46),
                 ),
                 (
                     store: Some(3),
@@ -399,31 +1619,465 @@
                 ),
                 (
                     store: Some(6),
-                    operation: LoadLocal(
-                        src: 3,
-                    ),
+                    operation: LoadLiteral((USize, "5", 0)),
                 ),
                 (
                     store: Some(7),
-                    operation: LoadLiteral((String, "\"Hello, World!\"", 3)),
+                    operation: InitializeArray(52, []),
                 ),
                 (
                     store: Some(8),
-                    operation: LoadFunction(17),
+                    operation: CreateClosure(
+                        function_type: 56,
+                        captures: [
+                            3,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(9),
+                    operation: LoadFunction(57),
                 ),
                 (
                     store: None,
                     operation: Call(
-                        function: Var(8),
+                        function: Var(9),
                         args: [
                             6,
                             7,
+                            8,
                         ],
                     ),
                 ),
                 (
                     store: Some(2),
-                    operation: LoadLiteral((Tuple([]), "()", 2)),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
+                ),
+            ],
+            terminal: Return(2),
+        ),
+    ]))),
+    Concrete(Function([
+        16,
+        16,
+    ], 14, Normal([
+        (
+            statements: [
+                (
+                    store: Some(4),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(5),
+                    operation: LoadFunction(46),
+                ),
+                (
+                    store: Some(3),
+                    operation: Call(
+                        function: Var(5),
+                        args: [
+                            4,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "5", 0)),
+                ),
+                (
+                    store: Some(7),
+                    operation: InitializeArray(72, []),
+                ),
+                (
+                    store: Some(8),
+                    operation: CreateClosure(
+                        function_type: 74,
+                        captures: [
+                            3,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(9),
+                    operation: LoadFunction(75),
+                ),
+                (
+                    store: None,
+                    operation: Call(
+                        function: Var(9),
+                        args: [
+                            6,
+                            7,
+                            8,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(2),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
+                ),
+            ],
+            terminal: Return(2),
+        ),
+    ]))),
+    Concrete(Tuple([])),
+    Concrete(Array(67)),
+    Concrete(Function([], 67, Normal([]))),
+    Concrete(Function([
+        0,
+        68,
+        69,
+    ], 68, Normal([]))),
+    Concrete(Tuple([])),
+    Concrete(Array(71)),
+    Concrete(Tuple([])),
+    Concrete(Function([], 73, Normal([
+        (
+            statements: [
+                (
+                    store: Some(2),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(3),
+                    operation: LoadLiteral((String, "\"hello\"", 15)),
+                ),
+                (
+                    store: Some(4),
+                    operation: LoadFunction(55),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(4),
+                args: [
+                    2,
+                    3,
+                ],
+            ),
+        ),
+    ]))),
+    Concrete(Function([
+        0,
+        68,
+        69,
+    ], 68, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(81, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(75),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Concrete(Tuple([])),
+    Concrete(Array(76)),
+    Concrete(Function([], 76, Normal([]))),
+    Concrete(Function([
+        0,
+        77,
+        78,
+    ], 77, Normal([]))),
+    Concrete(Tuple([])),
+    Concrete(Array(80)),
+    Concrete(Function([
+        0,
+        68,
+        69,
+    ], 68, Normal([
+        (
+            statements: [
+                (
+                    store: Some(5),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "0", 0)),
+                ),
+                (
+                    store: Some(4),
+                    operation: Arithmetic(
+                        operator: Equal,
+                        left: 5,
+                        right: 6,
+                    ),
+                ),
+            ],
+            terminal: CondJump(
+                cond: 4,
+                then: 1,
+                els: 2,
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(7),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+            ],
+            terminal: Jump(3),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(10),
+                    operation: LoadLocal(
+                        src: 0,
+                    ),
+                ),
+                (
+                    store: Some(11),
+                    operation: LoadLiteral((USize, "1", 0)),
+                ),
+                (
+                    store: Some(9),
+                    operation: Arithmetic(
+                        operator: Subtract,
+                        left: 10,
+                        right: 11,
+                    ),
+                ),
+                (
+                    store: Some(13),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(15),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(14),
+                    operation: Call(
+                        function: Var(15),
+                        args: [],
+                    ),
+                ),
+                (
+                    store: Some(12),
+                    operation: InitializeArray(81, [
+                        Spread(13),
+                        Value(14),
+                    ]),
+                ),
+                (
+                    store: Some(16),
+                    operation: LoadLocal(
+                        src: 2,
+                    ),
+                ),
+                (
+                    store: Some(17),
+                    operation: LoadFunction(75),
+                ),
+            ],
+            terminal: TailCall(
+                function: Var(17),
+                args: [
+                    9,
+                    12,
+                    16,
+                ],
+            ),
+        ),
+        (
+            statements: [
+                (
+                    store: Some(3),
+                    operation: Phi(
+                        block_to_var: {
+                            1: 7,
+                            2: 8,
+                        },
+                    ),
+                ),
+            ],
+            terminal: Return(3),
+        ),
+    ]))),
+    Concrete(Function([
+        16,
+        16,
+    ], 14, Normal([
+        (
+            statements: [
+                (
+                    store: Some(4),
+                    operation: LoadLocal(
+                        src: 1,
+                    ),
+                ),
+                (
+                    store: Some(5),
+                    operation: LoadFunction(46),
+                ),
+                (
+                    store: Some(3),
+                    operation: Call(
+                        function: Var(5),
+                        args: [
+                            4,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(6),
+                    operation: LoadLiteral((USize, "5", 0)),
+                ),
+                (
+                    store: Some(7),
+                    operation: InitializeArray(72, []),
+                ),
+                (
+                    store: Some(8),
+                    operation: CreateClosure(
+                        function_type: 74,
+                        captures: [
+                            3,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(9),
+                    operation: LoadFunction(75),
+                ),
+                (
+                    store: None,
+                    operation: Call(
+                        function: Var(9),
+                        args: [
+                            6,
+                            7,
+                            8,
+                        ],
+                    ),
+                ),
+                (
+                    store: Some(2),
+                    operation: LoadLiteral((Tuple([]), "()", 14)),
                 ),
             ],
             terminal: Return(2),

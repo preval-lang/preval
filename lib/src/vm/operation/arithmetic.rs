@@ -1,5 +1,6 @@
 use crate::{
 	ir::{ArithmeticOperator, Operation, Statement},
+	typ::type_id,
 	value::Value,
 };
 
@@ -43,7 +44,10 @@ pub fn arithmetic(
 
 fn calculate(operator: ArithmeticOperator, left: &Value, right: &Value) -> Value {
 	if left.typ != right.typ {
-		panic!("Arithmetic operands have different numeric types");
+		panic!("Operation operands have different types");
+	}
+	if operator == ArithmeticOperator::Equal {
+		return Value::new(left == right, type_id::bool);
 	}
 	let typ = left.typ;
 
@@ -58,6 +62,7 @@ fn calculate(operator: ArithmeticOperator, left: &Value, right: &Value) -> Value
 					ArithmeticOperator::Subtract => *left - *right,
 					ArithmeticOperator::Multiply => *left * *right,
 					ArithmeticOperator::Divide => *left / *right,
+					ArithmeticOperator::Equal => unreachable!("equality is handled above"),
 				};
 				return Value::new(value, typ);
 			}

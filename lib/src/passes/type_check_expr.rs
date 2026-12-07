@@ -464,6 +464,22 @@ pub fn infer_expr_type(
 			})
 		}
 		InfoExprKind::Call(function_expr, mut args_exprs) => {
+			if let InfoExprKind::Name(name) = &function_expr.expr {
+				if matches!(&name.expr, TypeExpr::Name(..) | TypeExpr::Subtype(..)) {
+					let is_local = matches!(&name.expr, TypeExpr::Name(function_name, _) if scope.get(function_name).is_some());
+					if !is_local {
+						return infer_direct_named_call(
+							name.clone(),
+							args_exprs,
+							ins,
+							scope,
+							return_type,
+							generics,
+						);
+					}
+				}
+			}
+
 			let function_expr =
 				if let InfoExprKind::MethodAccess(obj, method_name, params) = function_expr.expr {
 					args_exprs = {
@@ -620,6 +636,23 @@ pub fn infer_expr_type(
 				right_type = ins.type_of(right.typ);
 			}
 
+			if operator == InfixOp::Equal {
+				if let Err(error) = ins.unify(left.typ, right.typ) {
+					return Err(InfoTypeError {
+						span: expr.idx.clone(),
+						error,
+					});
+				}
+				return Ok(TypedExpr {
+					typ: crate::typ::type_id::bool,
+					expr: TypedExprKind::Arithmetic {
+						operator: ArithmeticOperator::Equal,
+						left: Box::new(left),
+						right: Box::new(right),
+					},
+				});
+			}
+
 			let left_is_number = is_supported_number(&left_type);
 			let right_is_number = is_supported_number(&right_type);
 
@@ -645,6 +678,7 @@ pub fn infer_expr_type(
 					InfixOp::Minus => ArithmeticOperator::Subtract,
 					InfixOp::Multiply => ArithmeticOperator::Multiply,
 					InfixOp::Divide => ArithmeticOperator::Divide,
+					InfixOp::Equal => unreachable!("equality is handled before arithmetic"),
 				};
 				return Ok(TypedExpr {
 					typ: left.typ,
@@ -727,6 +761,91 @@ pub fn infer_expr_type(
 			})
 		}
 	}
+}
+
+fn infer_direct_named_call(
+	name: InfoTypeExpr,
+	args_exprs: Vec<InfoExpr>,
+	ins: &mut Instantiator,
+	scope: &mut Scope,
+	return_type: TypeId,
+	generics: &[TypeId],
+) -> Result<TypedExpr, InfoTypeError> {
+	let (signature, generic_params) = ins.instantiate_signature(&name, generics)?;
+	let (args, _) = match ins.type_of(signature) {
+		Type::Concrete(ConcreteType::Function(args, ret, _)) => Ok((args, ret)),
+		other => Err(other),
+	}
+	.map_err(|typ| InfoTypeError {
+		span: name.idx.clone(),
+		error: TypeError::NotAFunction(typ),
+	})?;
+
+	if args_exprs.len() != args.len() {
+		return Err(InfoTypeError {
+			span: name.idx.clone(),
+			error: TypeError::IncorrectArgumentCount {
+				expected: args.len(),
+				got: args_exprs.len(),
+			},
+		});
+	}
+
+	let mut typed_arg_exprs = Vec::new();
+	for (arg_expr, expected) in args_exprs.into_iter().zip(args) {
+		let mut arg_expr = infer_expr_type(arg_expr, ins, scope, return_type, generics)?;
+		if let Err(error) = coerce_expression(&mut arg_expr, expected, ins) {
+			return Err(InfoTypeError {
+				span: name.idx.clone(),
+				error,
+			});
+		}
+		typed_arg_exprs.push(arg_expr);
+	}
+
+	let explicit_params = generic_params
+		.iter()
+		.enumerate()
+		.map(|(index, _)| {
+			Some(InfoTypeExpr {
+				expr: TypeExpr::Parameter(index),
+				idx: name.idx.clone(),
+			})
+		})
+		.collect();
+	let specialization = InfoTypeExpr {
+		expr: match &name.expr {
+			TypeExpr::Name(function_name, _) => {
+				TypeExpr::Name(function_name.clone(), explicit_params)
+			}
+			TypeExpr::Subtype(parent, function_name, _) => {
+				TypeExpr::Subtype(parent.clone(), function_name.clone(), explicit_params)
+			}
+			_ => unreachable!("direct named call requires a named type expression"),
+		},
+		idx: name.idx.clone(),
+	};
+	let function_type = ins.instantiate(&specialization, &generic_params)?;
+	let return_type = match ins.type_of(function_type) {
+		Type::Concrete(ConcreteType::Function(_, ret, _)) => ret,
+		other => {
+			return Err(InfoTypeError {
+				span: name.idx,
+				error: TypeError::NotAFunction(other),
+			});
+		}
+	};
+
+	Ok(TypedExpr {
+		typ: return_type,
+		expr: TypedExprKind::Call(
+			Box::new(TypedExpr {
+				typ: function_type,
+				expr: TypedExprKind::Name(function_type),
+			}),
+			typed_arg_exprs,
+		),
+	})
 }
 
 fn is_supported_number(typ: &Type) -> bool {

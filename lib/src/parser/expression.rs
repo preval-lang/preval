@@ -14,6 +14,7 @@ pub enum InfixOp {
 	Minus,
 	Multiply,
 	Divide,
+	Equal,
 }
 
 impl InfixOp {
@@ -23,6 +24,7 @@ impl InfixOp {
 			Self::Minus => "minus",
 			Self::Multiply => "multiply",
 			Self::Divide => "divide",
+			Self::Equal => "equal",
 		}
 	}
 }
@@ -121,6 +123,10 @@ pub fn parse_expression(
 	}
 
 	if let Some(expr) = try_parse_guard(tokens, generics)? {
+		return Ok(expr);
+	}
+
+	if let Some(expr) = try_parse_infix_op(tokens, generics, &[InfixOp::Equal])? {
 		return Ok(expr);
 	}
 

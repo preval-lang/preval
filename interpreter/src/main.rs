@@ -141,13 +141,13 @@ fn compile(project_path: Vec<PathBuf>) -> (RunResult, Vec<Type>) {
 	(optimized, types)
 }
 
-fn run(main: RunResult, mut types: Vec<Type>) {
+fn run(main: RunResult, mut types: Vec<Type>) -> RunResult {
 	let mut vars: HashMap<usize, Option<Value>> = HashMap::new();
 
 	vars.insert(0, Some(Value::new(IO {}, type_id::IO)));
 	vars.insert(1, Some(Value::new(IO {}, type_id::IO)));
 
-	run_entire_program(&mut types, main, &mut vars);
+	run_entire_program(&mut types, main, &mut vars)
 }
 
 fn main() {
@@ -169,7 +169,11 @@ fn main() {
 		Some("run") => {
 			let bin = std::fs::read_to_string(args.next().unwrap()).unwrap();
 			let (main, types): (RunResult, Vec<Type>) = ron::from_str(&bin).unwrap();
-			run(main, types);
+			match run(main, types) {
+				RunResult::Concrete(_) => {}
+				RunResult::Partial(_) => panic!("Program did not fully evaluate"),
+				RunResult::Residualise => panic!("Program returned Residualise"),
+			}
 		}
 		_ => {
 			eprintln!("Subcommands:\n\tcompile [...module paths]\n\trun [.pvc file]")
@@ -181,21 +185,17 @@ fn run_entire_program(
 	module: &mut Vec<Type>,
 	eval: RunResult,
 	vars: &mut HashMap<usize, Option<Value>>,
-) -> bool {
+) -> RunResult {
 	match eval {
-		RunResult::Concrete(_) => false,
-		RunResult::Partial(p) => {
-			// vars.insert(1, Some(Box::new(IO {})));
-			let e = evaluate_with_captures(
-				module,
-				p.blocks,
-				vars,
-				p.start_block,
-				p.generics,
-				p.captures,
-			);
-			run_entire_program(module, e, vars)
-		}
+		RunResult::Concrete(value) => RunResult::Concrete(value),
+		RunResult::Partial(p) => evaluate_with_captures(
+			module,
+			p.blocks,
+			vars,
+			p.start_block,
+			p.generics,
+			p.captures,
+		),
 		RunResult::Residualise => panic!(),
 	}
 }

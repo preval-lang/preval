@@ -117,6 +117,7 @@ pub enum ArithmeticOperator {
 	Subtract,
 	Multiply,
 	Divide,
+	Equal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

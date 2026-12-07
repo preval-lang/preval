@@ -112,7 +112,7 @@ fn struct_visibility_survives_serialization() {
 }
 
 #[test]
-fn function_unification_checks_signature_and_implementation() {
+fn function_unification_checks_signature_not_implementation() {
 	let mut types = TypeStore::default();
 	let mut inference = InferenceContext::default();
 	let boolean = types.add(Type::Concrete(ConcreteType::Bool));
@@ -144,7 +144,7 @@ fn function_unification_checks_signature_and_implementation() {
 			func_name: "other".to_string(),
 		}),
 	)));
-	assert!(!inference.unify(expected, different_implementation, &types));
+	assert!(inference.unify(expected, different_implementation, &types));
 }
 
 #[test]
